@@ -1,0 +1,213 @@
+# CI do Wibx 2.0 (wibx-v2/): um job por gate, cada job e um recorte do script `ci` de wibx-v2/package.json.
+# Passos de setup repetidos por anchor de PASSO (YAML nao permite anexar itens a uma sequencia aliasada).
+name: wibx-v2
+
+on:
+  push:
+    branches: [master, feature/wibx-v2] # feature/wibx-v2: badge e Codecov por branch; run em dobro no PR aceito
+    paths: &paths
+      - 'wibx-v2/**'
+      - '.github/workflows/wibx-v2.yml'
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: "false"
+  NX_NO_CLOUD: "true"
+
+# Vale so para passos `run`; passos `uses` recebem caminhos explicitos sob wibx-v2/.
+defaults:
+  run:
+    working-directory: wibx-v2
+
+jobs:
+  build-lint-test:
+    name: build + lint + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: wibx-v2/package.json
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: wibx-v2/.nvmrc
+          cache: pnpm
+          cache-dependency-path: wibx-v2/pnpm-lock.yaml
+      - &foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.9.0
+      - &install
+        run: pnpm install --frozen-lockfile
+      - &forge-guard
+        run: "forge --version | grep -qxF 'forge Version: 1.9.0'"
+      - run: pnpm exec nx run-many -t build lint test --output-style=static
+      # Depois do nx: o WS-03 spawna o vitest do web, que le packages/contracts/out/.
+      - run: node --test tools/workspace.test.mjs tools/deploy-lib.test.mjs
+      - &drift
+        name: drift check
+        run: |
+          git diff --exit-code -- packages/contracts/deployments packages/contracts/script/config
+          test -z "$(git status --porcelain -- packages/contracts/deployments packages/contracts/script/config)"
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # OIDC do Codecov, so neste job
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *install
+      - *forge-guard
+      # Gate 1: forge coverage + coverage-gaps.json vazio (nx, porque o alvo depende de deps e build).
+      - run: pnpm exec nx run-many -t coverage --output-style=static
+      # Gate 2: thresholds 100% do Vitest em snapshot e web (tambem escreve o lcov).
+      - run: pnpm exec nx run-many -t test --projects=@wibx/snapshot,@wibx/web --output-style=static
+      # SF: relativo e ambiguo entre os 3 projetos; prefixar com a raiz do repo. perl (nao sed -i) roda igual no Linux e no macOS.
+      - name: prefixar SF com wibx-v2/
+        run: |
+          perl -pi -e 's#^SF:#SF:wibx-v2/packages/contracts/#' packages/contracts/lcov.info
+          perl -pi -e 's#^SF:#SF:wibx-v2/packages/snapshot/#' packages/snapshot/coverage/lcov.info
+          perl -pi -e 's#^SF:#SF:wibx-v2/apps/web/#' apps/web/coverage/lcov.info
+      # Uploads so depois dos 2 gates. Auth por OIDC, sem token em arquivo.
+      # Se o OIDC falhar no 1o run: remover use_oidc e id-token: write e passar
+      # `token: ${{ secrets.CODECOV_TOKEN }}` em cada upload.
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: contracts
+          name: contracts
+          files: wibx-v2/packages/contracts/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: snapshot
+          name: snapshot
+          files: wibx-v2/packages/snapshot/coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: web
+          name: web
+          files: wibx-v2/apps/web/coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - *drift
+
+  slither:
+    name: slither
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - &uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.14"
+      # uv tool install ignores hashes in -c files; uv pip --require-hashes enforces them.
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/slither"
+          uv pip install --python "$RUNNER_TEMP/slither" --require-hashes -r packages/contracts/slither-requirements.txt
+          echo "$RUNNER_TEMP/slither/bin" >> "$GITHUB_PATH"
+      - *install
+      - *forge-guard
+      # So `deps` (soldeer): o script slither compila sozinho em .slither/out.
+      - run: pnpm --filter @wibx/contracts run deps
+      - run: pnpm --filter @wibx/contracts run slither
+
+  halmos:
+    name: halmos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *uv
+      # uv tool install ignores hashes in -c files; uv pip --require-hashes enforces them.
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/halmos"
+          uv pip install --python "$RUNNER_TEMP/halmos" --require-hashes -r packages/contracts/halmos-requirements.txt
+          echo "$RUNNER_TEMP/halmos/bin" >> "$GITHUB_PATH"
+      - *install
+      - *forge-guard
+      # So `deps` (soldeer): o script halmos compila sozinho em .halmos/out.
+      - run: pnpm --filter @wibx/contracts run deps
+      - run: pnpm --filter @wibx/contracts run halmos
+
+  fork:
+    name: fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # 1o passo, antes do checkout: sem o secret falha aqui, nunca chega ao fallback publico do rehearse.sh.
+      # working-directory: . porque wibx-v2/ ainda nao existe antes do checkout.
+      - &secret-guard
+        name: guarda do secret MAINNET_RPC_URL
+        working-directory: .
+        env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: |
+          if [ -z "$MAINNET_RPC_URL" ]; then
+            echo "::error::secret MAINNET_RPC_URL ausente (Settings > Secrets and variables > Actions; PRs de fork e do Dependabot nao recebem secrets)"
+            exit 1
+          fi
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *install
+      - *forge-guard
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t test:fork --output-style=static
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t rehearse --output-style=static
+      - *drift
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # O e2e sobe o rehearse em HOLD, por isso tambem precisa do secret.
+      - *secret-guard
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *install
+      - *forge-guard
+      - run: pnpm --filter @wibx/web exec playwright install --with-deps --only-shell chromium
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t e2e --output-style=static
+      - *drift

@@ -1,0 +1,46 @@
+{
+  "name": "@wibx/contracts",
+  "private": true,
+  "scripts": {
+    "deps": "forge soldeer install",
+    "build": "forge build",
+    "test": "forge test --no-match-path 'test/*.fork.t.sol'",
+    "test:fork": "forge test --match-path 'test/*.fork.t.sol'",
+    "lint": "forge lint --deny warnings",
+    "coverage": "forge coverage --no-match-path 'test/*.fork.t.sol' && node -e \"const f=require('./coverage-gaps.json').files;if(Object.keys(f).length){console.error(JSON.stringify(f,null,2));process.exit(1)}\"",
+    "slither": "[ \"$(slither --version)\" = 0.11.6 ] &&FOUNDRY_OUT=.slither/out FOUNDRY_CACHE_PATH=.slither/cache slither . --filter-paths \"$(pwd -P)/(dependencies|test|script)/\"",
+    "halmos": "[ \"$(halmos --version)\" = \"halmos 0.3.3\" ] && FOUNDRY_DYNAMIC_TEST_LINKING=false FOUNDRY_OUT=.halmos/out FOUNDRY_CACHE_PATH=.halmos/cache halmos --forge-build-out .halmos/out --contract ReserveVaultHalmosTest",
+    "deploy:mainnet": "bash script/deploy.sh",
+    "rehearse": "bash script/rehearse.sh"
+  },
+  "nx": {
+    "implicitDependencies": ["@wibx/snapshot"],
+    "includedScripts": ["deps", "build", "test", "test:fork", "lint", "coverage", "rehearse"],
+    "targets": {
+      "deps": {
+        "cache": true,
+        "inputs": ["{projectRoot}/soldeer.lock", "{projectRoot}/foundry.toml"],
+        "outputs": ["{projectRoot}/dependencies"]
+      },
+      "build": {
+        "dependsOn": ["deps", "^build"],
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{projectRoot}/test/**/*",
+          "{projectRoot}/script/**/*",
+          "{projectRoot}/foundry.toml",
+          "{projectRoot}/soldeer.lock"
+        ],
+        "outputs": ["{projectRoot}/out", "{projectRoot}/cache/solidity-files-cache.json"]
+      },
+      "test": { "dependsOn": ["build"] },
+      "test:fork": { "dependsOn": ["build"] },
+      "lint": { "dependsOn": ["deps"] },
+      "coverage": {
+        "dependsOn": ["deps", "build"],
+        "outputs": ["{projectRoot}/coverage-gaps.json", "{projectRoot}/lcov.info"]
+      },
+      "rehearse": { "dependsOn": ["build"], "cache": false }
+    }
+  }
+}

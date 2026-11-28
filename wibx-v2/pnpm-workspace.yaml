@@ -1,0 +1,13 @@
+packages:
+  - packages/*
+  - apps/*
+
+allowBuilds:
+  nx: true
+  '@reown/appkit': false
+
+# Temporary (IN-09): 5.108.0 was published 2026-11-17T13:45Z, inside pnpm's default 1-day release-age quarantine
+# when it was pinned. Remove both entries once it has aged out (from 2026-11-18T13:46Z); nothing else is exempt.
+minimumReleaseAgeExclude:
+  - '@tanstack/query-core@5.108.0'
+  - '@tanstack/react-query@5.108.0'

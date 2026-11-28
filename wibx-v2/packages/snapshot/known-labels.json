@@ -1,0 +1,44 @@
+[
+  {
+    "address": "0x000000000000000000000000000000000000dEaD",
+    "kind": "system",
+    "label": "Burn address",
+    "source": "Conventional burn address"
+  },
+  {
+    "address": "0x194d1bA9EDb4Bd849CA844870C05AC5cFB632b14",
+    "kind": "system",
+    "label": "Legacy tax recipient",
+    "source": "Legacy token constructor argument (taxRecipient)"
+  },
+  {
+    "address": "0x4261cDfEA93118677c04f880380d9b86b79C9b6a",
+    "kind": "system",
+    "label": "WiBX: Blockchain Handler (BCH)",
+    "source": "Legacy token constructor argument; Etherscan tag WiBX: Blockchain Handler"
+  },
+  {
+    "address": "0x5cc7787778B4d20A947dcc53b41f593cFd27d548",
+    "kind": "cex",
+    "label": "Mercado Bitcoin hot wallet (incident source; attribution inferred, no public tag)",
+    "source": "Project research (incident source of 0xe485...2478); no Etherscan tag found, attribution assumed"
+  },
+  {
+    "address": "0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00",
+    "kind": "cex",
+    "label": "Mercado Bitcoin: Cold 1",
+    "source": "Blockscout metadata tag"
+  },
+  {
+    "address": "0xbB97e381F1d1e94ffa2A5844F6875e6146981009",
+    "kind": "system",
+    "label": "Legacy token contract",
+    "source": "Legacy WBX token address"
+  },
+  {
+    "address": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
+    "kind": "dex",
+    "label": "Uniswap V2 WBX/WETH",
+    "source": "UniswapV2Factory.getPair(WBX, WETH)"
+  }
+]

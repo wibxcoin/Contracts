@@ -1,0 +1,20 @@
+{
+  "name": "@wibx/snapshot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "nx": {
+    "targets": {
+      "test": {
+        "inputs": ["{projectRoot}/**/*", "{workspaceRoot}/packages/contracts/test/fixtures/tree.json", "{workspaceRoot}/packages/contracts/test/fixtures/fork-tree.json", "{workspaceRoot}/docs/launch/**/*", "{workspaceRoot}/packages/contracts/script/**/*", "{workspaceRoot}/packages/contracts/deployments/31337.json"]
+      }
+    }
+  },
+  "dependencies": {
+    "@openzeppelin/merkle-tree": "1.0.8",
+    "viem": "2.57.20"
+  }
+}

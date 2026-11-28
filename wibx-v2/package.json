@@ -1,0 +1,18 @@
+{
+  "name": "wibx",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "ci": "forge --version | grep -qxF 'forge Version: 1.9.0' &&nx run-many -t build lint test coverage --output-style=static && node --test tools/workspace.test.mjs tools/deploy-lib.test.mjs && pnpm --filter @wibx/contracts run slither && pnpm --filter @wibx/contracts run halmos && nx run-many -t test:fork --output-style=static && nx run-many -t rehearse --output-style=static && nx run-many -t e2e --output-style=static && git diff --exit-code -- packages/contracts/deployments packages/contracts/script/config && ! git status --porcelain -- packages/contracts/deployments packages/contracts/script/config | grep ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.0",
+    "nx": "24.0.6",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

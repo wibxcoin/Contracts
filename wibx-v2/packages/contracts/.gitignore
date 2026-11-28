@@ -1,0 +1,8 @@
+dependencies/
+out/
+cache/
+coverage-gaps.json
+.slither/
+.halmos/
+broadcast/*/31337/
+lcov.info
