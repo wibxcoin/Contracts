@@ -76,11 +76,13 @@ label,
 .hint,
 .note,
 .field-error,
+.address-label,
 dt {
   font-size: 14px;
   line-height: 1.4;
 }
 
+.address-label,
 dt {
   font-weight: 600;
   color: var(--color-muted);
@@ -465,4 +467,9 @@ input[aria-invalid="true"] {
   .official {
     padding: var(--space-lg);
   }
+}
+
+/* Link to the per-wallet step-by-step guide (/guia/) on the start screen. */
+.guide-link a {
+  font-weight: 600;
 }

@@ -219,6 +219,32 @@ test('TxTracker shows the resumed note', () => {
   expect(screen.queryByText('Retomamos o acompanhamento de uma transação enviada antes de recarregar a página.')).not.toBeNull();
 });
 
+test('TxTracker after a confirmed approve alone shows Passo 1 de 2 concluído, whose primary goes back for step 2', async () => {
+  run([A]);
+  act(() => h.set(A.id, ok(A.id as Hex, A)));
+  await waitFor(() => expect(screen.queryByText('Passo 1 de 2 concluído')).not.toBeNull());
+  fireEvent.click(screen.queryByRole('button', { name: 'Continuar para o passo 2: migrar' })!);
+  expect(ser([screen.queryByText('Passo 1 de 2 concluído')?.closest('section')?.querySelector('button')?.className, onBack.mock.calls.length])).toBe(
+    ser(['btn btn-primary', 1]),
+  );
+});
+
+test('TxTracker shows no step-2 card once the claim is also confirmed, nor without a connected wallet', async () => {
+  run([A, B]);
+  act(() => {
+    h.set(A.id, ok(A.id as Hex, A));
+    h.set(B.id, ok(B.id as Hex, B));
+  });
+  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
+  const withClaim = screen.queryByText('Passo 1 de 2 concluído');
+  cleanup();
+  localStorage.clear();
+  run([A], { connected: false });
+  act(() => h.set(A.id, ok(A.id as Hex, A)));
+  await waitFor(() => expect(ser(loadTx(BUILD.chainId, MB))).toBe('[]'));
+  expect(ser([withClaim, screen.queryByText('Passo 1 de 2 concluído')])).toBe(ser([null, null]));
+});
+
 test('TxTracker success: a confirmed claim shows Migração concluída; Adicionar WBX à carteira watches exactly BUILD.wbx and reports the result', async () => {
   run([A, B]);
   act(() => {

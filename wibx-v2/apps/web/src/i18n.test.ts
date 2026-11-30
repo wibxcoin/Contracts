@@ -44,10 +44,10 @@ test('no string is empty in either language', () => {
   expect(ser(empty)).toBe(ser([]));
 });
 
-test('ERROR_KEYS lists the 15 UI-SPEC error keys in order, each with a title and body', () => {
+test('ERROR_KEYS lists the 16 UI-SPEC error keys in order, each with a title and body', () => {
   expect(ser(ERROR_KEYS)).toBe(
     ser([
-      'notEligible', 'blocked', 'noOldBalance', 'alreadyClaimed', 'wrongNetwork', 'rejected', 'noGas', 'allowanceLow',
+      'notEligible', 'blocked', 'noOldBalance', 'alreadyClaimed', 'wrongNetwork', 'rejected', 'disconnected', 'noGas', 'allowanceLow',
       'rootMismatch', 'shardFailed', 'rpcFailed', 'simulationFailed', 'txReverted', 'safeServiceFailed', 'unknown',
     ]),
   );

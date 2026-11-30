@@ -205,6 +205,10 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
   }, [r?.allowance, r?.claimed]); // eslint-disable-line react-hooks/exhaustive-deps -- on each chain re-read
 
   const [success, setSuccess] = useState<TxEntry | null>(null);
+  // Only an approve went through: the migration itself is still undone. Without this card users read "Aprovação
+  // Confirmada" as the end and leave; it points them back to Screen 2 for step 2.
+  const [approvedOnly, setApprovedOnly] = useState(false);
+  const nextStep = approvedOnly && connected && entries.every((e) => e.step === 'approve');
   const [watch, setWatch] = useState<'done' | 'failed' | null>(null);
   const watchAsset = useWatchAsset();
   const add = () =>
@@ -229,7 +233,8 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
             // WR-02: a confirmed approve reports its amount up (allowanceLow on Screen 2); a confirmed claim clears it.
             const onConfirmed = () => {
               onApproved?.(e.step === 'approve' ? BigInt(e.amount) : null);
-              if (e.step !== 'approve') setSuccess(e);
+              if (e.step === 'approve') setApprovedOnly(true);
+              else setSuccess(e);
             };
             return e.kind === 'calls' ? (
               <CallsRow key={i} account={account} entry={e} onConfirmed={onConfirmed} onBack={onBack} />
@@ -242,6 +247,15 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
           {tr('track.back')}
         </button>
       </section>
+      {nextStep && (
+        <section className="card" aria-live="polite">
+          <h2>{tr('next.heading')}</h2>
+          <p>{tr('next.body')}</p>
+          <button type="button" className="btn btn-primary" onClick={onBack}>
+            {tr('next.cta')}
+          </button>
+        </section>
+      )}
       {success && (
         <section className="card">
           <h2>{tr('success.heading')}</h2>

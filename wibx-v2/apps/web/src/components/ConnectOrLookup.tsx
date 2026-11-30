@@ -1,5 +1,6 @@
 // Screen 1 (WEB-08): the empty state and the read-only lookup form. Input is validated with viem's strict isAddress
 // (all-lowercase ok, a wrong mixed-case checksum rejected) and normalized with getAddress before anything reads it.
+// The step-by-step wallet guide (/guia/, served from docs/guia-migracao) is linked above the connect button.
 // The primary connect button (WEB-01) sits before the divider; `alert` (e.g. a rejected connect) renders under the h1.
 import { useEffect, useId, useRef, useState } from 'react';
 import { getAddress, isAddress, type Address } from 'viem';
@@ -24,6 +25,11 @@ export function ConnectOrLookup({ onLookup, onConnect, alert, autoFocus }: { onL
       </h1>
       {alert && <ErrorAlert k={alert.k} vars={alert.vars} />}
       <p>{tr('empty.body', { N: BUILD.snapshotBlock })}</p>
+      <p className="guide-link">
+        <a href="/guia/" target="_blank" rel="noopener">
+          {tr('guide.link')}
+        </a>
+      </p>
       <button type="button" className="btn btn-primary" onClick={onConnect}>
         {tr('cta.connect')}
       </button>

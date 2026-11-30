@@ -13,6 +13,7 @@ const ptBR = {
   'cta.readOnly': 'Conecte esta carteira para migrar',
   'cta.watch': 'Adicionar WBX à carteira',
   'empty.heading': 'Migre seu WBX',
+  'guide.link': 'Primeira vez? Veja o passo a passo com as telas da sua carteira (MetaMask, Ledger ou Trezor)',
   'empty.body': 'Conecte a carteira que tinha WBX antigo no bloco {N} para ver quanto pode migrar. O WBX novo vale 1 para 1.',
   'confirm.migrate': 'Ao migrar, {amount} WBX antigo serão queimados e {amount} WBX novo serão enviados para {short}. Isso não pode ser desfeito.',
   // Global and header
@@ -31,6 +32,12 @@ const ptBR = {
   // Screen 2
   'panel.heading': 'Sua migração',
   'panel.headingReadOnly': 'Consulta de endereço',
+  'panel.address': 'Endereço da sua carteira',
+  'panel.addressHint': 'É o "número da conta" público da carteira conectada. Não é senha nem contrato: pode ser compartilhado com segurança. Seu WBX novo chega neste mesmo endereço.',
+  'panel.checkAddress': 'Endereço que sua carteira deve mostrar',
+  'panel.checkAddressHint': 'É o contrato oficial de migração. Na aprovação ele aparece como "Spender" ou "Approve to"; na migração, como "Interacting with", "To" ou "Contract address". Se for diferente, não assine.',
+  'panel.addressLookup': 'Endereço consultado',
+  'panel.addressLookupHint': 'É o endereço público que você colou. A consulta só lê dados da blockchain: nada é enviado nem alterado.',
   'panel.cap': 'Teto no snapshot (bloco {N})',
   'panel.claimed': 'Já migrado',
   'panel.oldBalance': 'Saldo de WBX antigo hoje',
@@ -73,6 +80,9 @@ const ptBR = {
   'track.explorer': 'Ver no Etherscan',
   'track.hash': 'Hash: {hash}',
   'track.resumed': 'Retomamos o acompanhamento de uma transação enviada antes de recarregar a página.',
+  'next.heading': 'Passo 1 de 2 concluído',
+  'next.body': 'A aprovação foi confirmada, mas seu WBX ainda não foi migrado. Falta o passo 2: migrar, que pede mais uma confirmação na carteira.',
+  'next.cta': 'Continuar para o passo 2: migrar',
   'success.heading': 'Migração concluída',
   'success.body': '{amount} WBX novo foram enviados para {short}. O WBX antigo correspondente foi queimado.',
   'watch.done': 'WBX adicionado à carteira.',
@@ -92,6 +102,8 @@ const ptBR = {
   'err.wrongNetwork.action': 'Trocar para {network}',
   'err.rejected.title': 'Você cancelou na carteira',
   'err.rejected.body': 'Nada foi enviado. Clique no botão de novo quando quiser continuar.',
+  'err.disconnected.title': 'A carteira se desconectou deste site',
+  'err.disconnected.body': 'Sua carteira não está mais autorizada nesta página (isso acontece, por exemplo, quando a extensão reinicia ou você desconecta o site). Nada foi enviado. Desconecte no botão da carteira, no topo, conecte de novo e repita o passo.',
   'err.noGas.title': 'ETH insuficiente para a taxa',
   'err.noGas.body': 'A rede cobra uma taxa em ETH para cada transação. Adicione ETH a esta carteira e tente de novo.',
   'err.allowanceLow.title': 'Aprovação menor que a quantidade',
@@ -142,6 +154,7 @@ export type ErrorKey =
   | 'alreadyClaimed'
   | 'wrongNetwork'
   | 'rejected'
+  | 'disconnected'
   | 'noGas'
   | 'allowanceLow'
   | 'rootMismatch'
@@ -160,6 +173,7 @@ export const ERROR_KEYS: readonly ErrorKey[] = [
   'alreadyClaimed',
   'wrongNetwork',
   'rejected',
+  'disconnected',
   'noGas',
   'allowanceLow',
   'rootMismatch',
@@ -181,6 +195,7 @@ export const strings: Record<Lang, Record<Key, string>> = {
     'cta.readOnly': 'Connect this wallet to migrate',
     'cta.watch': 'Add WBX to wallet',
     'empty.heading': 'Migrate your WBX',
+    'guide.link': "First time? See the step-by-step guide with your wallet's screens (MetaMask, Ledger or Trezor, in Portuguese)",
     'empty.body': 'Connect the wallet that held old WBX at block {N} to see how much you can migrate. New WBX is 1 to 1.',
     'confirm.migrate': 'When you migrate, {amount} old WBX will be burned and {amount} new WBX will be sent to {short}. This cannot be undone.',
     'app.title': 'WiBX Migration',
@@ -196,6 +211,12 @@ export const strings: Record<Lang, Record<Key, string>> = {
     'lookup.invalid': 'Invalid address. Paste a full Ethereum address that starts with 0x and has 42 characters.',
     'panel.heading': 'Your migration',
     'panel.headingReadOnly': 'Address lookup',
+    'panel.address': 'Your wallet address',
+    'panel.addressHint': 'This is the public "account number" of the connected wallet. It is not a password or a contract: it is safe to share. Your new WBX arrives at this same address.',
+  'panel.checkAddress': 'Address your wallet should show',
+  'panel.checkAddressHint': 'This is the official migration contract. On the approval it shows as "Spender" or "Approve to"; on the migration, as "Interacting with", "To" or "Contract address". If it differs, do not sign.',
+    'panel.addressLookup': 'Address being checked',
+    'panel.addressLookupHint': 'This is the public address you pasted. Checking only reads blockchain data: nothing is sent or changed.',
     'panel.cap': 'Snapshot cap (block {N})',
     'panel.claimed': 'Already migrated',
     'panel.oldBalance': 'Old WBX balance now',
@@ -237,6 +258,9 @@ export const strings: Record<Lang, Record<Key, string>> = {
     'track.explorer': 'View on Etherscan',
     'track.hash': 'Hash: {hash}',
     'track.resumed': 'We resumed tracking a transaction sent before the page reloaded.',
+  'next.heading': 'Step 1 of 2 done',
+  'next.body': 'The approval is confirmed, but your WBX has not been migrated yet. Step 2 is left: migrate, which asks for one more confirmation in your wallet.',
+  'next.cta': 'Continue to step 2: migrate',
     'success.heading': 'Migration complete',
     'success.body': '{amount} new WBX were sent to {short}. The matching old WBX was burned.',
     'watch.done': 'WBX added to your wallet.',
@@ -255,6 +279,8 @@ export const strings: Record<Lang, Record<Key, string>> = {
     'err.wrongNetwork.action': 'Switch to {network}',
     'err.rejected.title': 'You cancelled in your wallet',
     'err.rejected.body': 'Nothing was sent. Press the button again when you want to continue.',
+    'err.disconnected.title': 'Your wallet disconnected from this site',
+    'err.disconnected.body': 'Your wallet no longer authorizes this page (this happens, for example, when the extension restarts or you disconnect the site). Nothing was sent. Disconnect with the wallet button at the top, connect again and repeat the step.',
     'err.noGas.title': 'Not enough ETH for the fee',
     'err.noGas.body': 'The network charges an ETH fee for each transaction. Add ETH to this wallet and try again.',
     'err.allowanceLow.title': 'Approval is lower than the amount',

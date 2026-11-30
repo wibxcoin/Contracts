@@ -46,8 +46,10 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
   const done = e.state === 'done' ? e : null;
   const r = done?.result ?? null;
 
-  // null text follows the full-precision claimable (the default, and what Máximo restores).
-  const [text, setText] = useState<string | null>(null);
+  // null text follows the full-precision claimable (the default, and what Máximo restores). Back from Screen 3 after an
+  // approve, the field starts at that approved amount: resetting it to the maximum asked a partial migrator to approve
+  // again, as if step 1 had not happened.
+  const [text, setText] = useState<string | null>(approved ? formatUnits(approved, 18) : null);
   const claimable = r?.claimable ?? 0n;
   const value = text ?? formatUnits(claimable, 18);
   const parsed = parseAmount(value);
@@ -102,7 +104,9 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
         {tr(readOnly ? 'panel.headingReadOnly' : 'panel.heading')}
       </h1>
       {shownAlert && <ErrorAlert {...shownAlert} />}
+      <p className="address-label">{tr(readOnly ? 'panel.addressLookup' : 'panel.address')}</p>
       <p className="mono">{account}</p>
+      <p className="hint">{tr(readOnly ? 'panel.addressLookupHint' : 'panel.addressHint')}</p>
       <p aria-live="polite">{e.state === 'loading' ? tr(e.step === 'shard' ? 'loading.shard' : 'loading.reads') : loading}</p>
       {r && r.kind !== 'notEligible' && (
         <>
@@ -183,6 +187,11 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
           {r.kind === 'ok' && <p>{tr('proof.ok')}</p>}
           {!readOnly && r.kind === 'ok' && (
             <>
+              {/* The one value every wallet shows for both txs (Spender / Approve to / To / Contract address / Interacting
+                  with): full, above the irreversible summary and the button, so the user can compare it on the wallet or device screen. */}
+              <p className="address-label">{tr('panel.checkAddress')}</p>
+              <p className="mono">{BUILD.migrator}</p>
+              <p className="hint">{tr('panel.checkAddressHint')}</p>
               {(atomic || claim.step === 'claim') && <p className="summary">{tr('confirm.migrate', { amount: exact, short: shortAddress(account) })}</p>}
               <button type="button" className="btn btn-primary" disabled={claim.phase !== 'ready' || wrong || local !== null} onClick={claim.send}>
                 {loading || tr(atomic ? 'cta.atomic' : claim.step === 'approve' ? 'cta.approve' : 'cta.migrate', { amount: shown })}

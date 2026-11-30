@@ -112,3 +112,17 @@ test('ConnectOrLookup sits in a section.card holding the h1, the alert right und
   const form = screen.queryByRole('heading', { level: 2, name: 'Só quer consultar?' });
   expect(ser([card?.tagName, card?.className, h1?.nextElementSibling?.getAttribute('role'), !!form && !!card?.contains(form)])).toBe(ser(['SECTION', 'card', 'alert', true]));
 });
+
+test('ConnectOrLookup links the step-by-step wallet guide in a new tab, before the connect button', () => {
+  setup();
+  const link = screen.queryByRole('link', { name: /Primeira vez\? Veja o passo a passo/ });
+  const connect = screen.queryByRole('button', { name: 'Conectar carteira' });
+  expect(
+    ser([
+      link?.getAttribute('href'),
+      link?.getAttribute('target'),
+      link?.getAttribute('rel'),
+      !!link && !!connect && !!(link.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ]),
+  ).toBe(ser(['/guia/', '_blank', 'noopener', true]));
+});

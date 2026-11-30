@@ -348,6 +348,17 @@ test('ClaimPanel with allowance >= amount shows Aprovação suficiente, Migrar a
   );
 });
 
+test('ClaimPanel back from an approve of part of the cap starts at that amount and goes straight to Migrar', async () => {
+  renderWithWagmi(<ClaimPanel account={MB} readOnly={false} approved={1000n * WBX} />, {
+    state: mbState({ allowance: { [mb]: 1000n * WBX } }),
+    files: { '/proofs/8c.json': shard('8c') },
+    connected: MB,
+    chains: [foundry],
+  });
+  await waitFor(() => expect(primary()?.textContent).toBe('Migrar 1.000 WBX'));
+  expect(box()?.value).toBe('1000');
+});
+
 test('ClaimPanel atomic mode: one current step, Aprovar e migrar with the irreversible summary right above it, the exact-approve note kept', () => {
   h.state = okState();
   const send = vi.fn();

@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como migrar seu WBX — guia passo a passo</title>
+<!-- Layout provisório, sem identidade visual: o design system da Wibx entra depois que as questões de UX fecharem.
+     Prints: telas reais (página de migração no fork local, extensão oficial da MetaMask, apps/firmwares oficiais da
+     Ledger e da Trezor em emulador). Valores e endereços são de teste; refazer os prints após o deploy na mainnet
+     com tools/wallet-shots. -->
+<style>
+  :root { --text:#111; --muted:#555; --line:#ddd; --bg:#f6f7f9; --blue:#1d4ed8; --ok:#e8f5ee; --ok-b:#1a7f45;
+          --warn:#fff7e0; --warn-b:#a86400; --bad:#fdecec; --bad-b:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--text); background:var(--bg); }
+  main { max-width:860px; margin:0 auto; padding:24px 16px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:8px 0 12px; }
+  h2 { font-size:24px; margin:48px 0 8px; padding-top:8px; }
+  h3 { font-size:19px; margin:0 0 6px; }
+  section, .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin:16px 0; }
+  .lead { font-size:19px; color:var(--muted); }
+  .chooser { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:12px 0; }
+  .chooser a { display:block; padding:14px; border:2px solid var(--line); border-radius:10px; background:#fff;
+               text-decoration:none; color:var(--text); font-weight:600; text-align:center; }
+  .chooser a:hover, .chooser a:focus { border-color:var(--blue); }
+  .chooser small { display:block; font-weight:400; color:var(--muted); }
+  .chooser .logo { display:block; margin:0 auto 8px; }
+  .logo { border:1px solid var(--line); border-radius:12px; background:#fff; flex:none; }
+  h2.brand { display:flex; align-items:center; gap:12px; }
+  ol.steps { list-style:none; padding:0; margin:0; counter-reset:step; }
+  ol.steps > li { counter-increment:step; position:relative; padding:0 0 28px 52px; border-left:2px solid var(--line); margin-left:18px; }
+  ol.steps > li:last-child { border-left-color:transparent; }
+  ol.steps > li::before { content:counter(step); position:absolute; left:-19px; top:-2px; width:36px; height:36px; border-radius:50%;
+                          background:var(--blue); color:#fff; font-weight:700; display:grid; place-items:center; }
+  .shots { display:flex; flex-wrap:wrap; gap:12px; margin:12px 0; align-items:flex-start; }
+  figure { margin:0; }
+  figure img { display:block; border:1px solid var(--line); border-radius:8px; max-width:100%; }
+  figcaption { font-size:14px; color:var(--muted); margin-top:4px; max-width:320px; }
+  .page img { width:340px; }
+  .wallet img { width:300px; }
+  .device img { width:256px; image-rendering:pixelated; background:#000; }
+  .device.color img { width:220px; image-rendering:auto; }
+  .device.touch img { width:200px; image-rendering:auto; }
+  .note { border-left:4px solid; border-radius:6px; padding:10px 12px; margin:10px 0; font-size:16px; }
+  .note b { display:block; }
+  .check { background:#eef3ff; border-color:var(--blue); }
+  .normal { background:var(--warn); border-color:var(--warn-b); }
+  .stop { background:var(--bad); border-color:var(--bad-b); }
+  .done { background:var(--ok); border-color:var(--ok-b); }
+  ul.list li, ol.list li { margin:6px 0; }
+  code, .addr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:15px; word-break:break-all; }
+  .top { font-size:15px; }
+  details { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:8px 0; }
+  summary { font-weight:600; cursor:pointer; }
+  footer { color:var(--muted); font-size:14px; margin-top:40px; }
+</style>
+</head>
+<body>
+<main id="topo">
+
+<h1>Como migrar seu WBX antigo para o WBX novo</h1>
+<p class="lead">A migração troca seu WBX antigo pelo WBX novo, 1 para 1, na mesma carteira. São duas confirmações na sua carteira e leva poucos minutos.</p>
+
+<div class="note stop"><b>A Wibx nunca pede sua frase de recuperação (as 12 ou 24 palavras), sua chave privada nem que você "assine uma mensagem" para migrar.</b>Se alguém pedir, é golpe.</div>
+
+<h2>Qual carteira você usa?</h2>
+<p>Escolha a sua para ver o passo a passo com as telas que vão aparecer.</p>
+<nav class="chooser" aria-label="Escolha sua carteira">
+  <a href="#metamask"><img class="logo" src="img/logos/metamask.svg" alt="" width="44" height="44">MetaMask<small>extensão do navegador</small></a>
+  <a href="#ledger-nano"><img class="logo" src="img/logos/ledger.svg" alt="" width="44" height="44">Ledger Nano S Plus / Nano X<small>com botões</small></a>
+  <a href="#ledger-flex"><img class="logo" src="img/logos/ledger.svg" alt="" width="44" height="44">Ledger Flex / Stax<small>tela de toque</small></a>
+  <a href="#trezor-safe3"><img class="logo" src="img/logos/trezor.svg" alt="" width="44" height="44">Trezor Safe 3<small>com botões</small></a>
+  <a href="#trezor-safe5"><img class="logo" src="img/logos/trezor.svg" alt="" width="44" height="44">Trezor Safe 5<small>tela de toque</small></a>
+</nav>
+<p>Ledger e Trezor costumam ser usadas junto com a MetaMask. Nesse caso, as janelas da MetaMask também aparecem, e depois de cada uma você confirma no aparelho.</p>
+
+<h2 id="antes">Antes de começar</h2>
+<section>
+  <ol class="list">
+    <li><b>Use a carteira que tinha o WBX antigo.</b> O WBX novo chega na mesma carteira de onde sai o antigo. Não dá para migrar de uma carteira para outra.</li>
+    <li><b>Tenha cerca de 0,005 ETH nessa mesma carteira.</b> Cada confirmação cobra uma taxa da rede Ethereum, paga em ETH. Com a rede calma o custo real é bem menor; esse valor dá folga para dias movimentados.</li>
+    <li><b>Separe uns 10 minutos</b> e não feche a página no meio.</li>
+    <li><b>Ledger ou Trezor:</b> deixe o aparelho conectado, desbloqueado e com o app <b>Ethereum</b> aberto.</li>
+    <li><b>Ledger:</b> ative o <b>Blind signing</b> no app Ethereum antes de começar (o guia da Ledger mostra onde).</li>
+  </ol>
+</section>
+
+<h2 id="duas">Por que são duas confirmações?</h2>
+<section>
+  <ol class="list">
+    <li><b>Aprovar:</b> você autoriza o contrato oficial de migração a usar exatamente o valor que vai migrar. Nada sai da sua carteira ainda.</li>
+    <li><b>Migrar:</b> o contrato queima o WBX antigo e cria a mesma quantidade de WBX novo na sua carteira.</li>
+  </ol>
+  <div class="note stop"><b>A migração não pode ser desfeita.</b>Depois do passo 2 não existe volta para o WBX antigo.</div>
+  <div class="note check"><b>O endereço que você vai conferir em tudo:</b>a página mostra o endereço do contrato oficial de migração (começa com <code>0x0A56…</code> nesta versão de teste). Toda carteira mostra esse mesmo endereço nas duas confirmações. Se for diferente, não confirme.</div>
+</section>
+
+<!-- ============================== METAMASK ============================== -->
+<h2 id="metamask" class="brand"><img class="logo" src="img/logos/metamask.svg" alt="" width="36" height="36">MetaMask</h2>
+<section>
+<ol class="steps">
+  <li>
+    <h3>Abra a página e clique em "Conectar carteira"</h3>
+    <div class="shots"><figure class="page"><img src="img/pagina/01-inicio.png" alt="Página de migração com o botão Conectar carteira"></figure></div>
+  </li>
+  <li>
+    <h3>Na MetaMask, confira a conta e clique em "Conectar"</h3>
+    <p>A MetaMask abre ao lado do navegador. Confira se é a conta que tinha WBX antigo.</p>
+    <div class="shots"><figure class="wallet"><img src="img/metamask/conectar.png" alt="MetaMask: Connect this website with MetaMask"></figure></div>
+    <div class="note normal"><b>É normal</b>A lista de permissões: ver endereço e saldo e pedir transações. A MetaMask nunca move fundos sem você confirmar.</div>
+  </li>
+  <li>
+    <h3>Se aparecer "Rede errada", clique em trocar</h3>
+    <p>A migração funciona só na rede Ethereum. Se sua MetaMask estiver em outra rede (Polygon, BNB…), a página mostra um aviso com um botão. Clique nele e aceite a troca na MetaMask.</p>
+  </li>
+  <li>
+    <h3>Escolha quanto migrar e clique em "Aprovar"</h3>
+    <p>O valor já vem preenchido com o máximo. Você pode migrar tudo de uma vez ou só uma parte.</p>
+    <div class="shots"><figure class="page"><img src="img/pagina/02-painel-aprovar.png" alt="Painel com o valor, os passos, o endereço do contrato e o botão Aprovar"></figure></div>
+    <div class="note check"><b>Confira</b>Anote ou deixe à vista o "Endereço que sua carteira deve mostrar".</div>
+  </li>
+  <li>
+    <h3>Na MetaMask, confira e confirme a aprovação</h3>
+    <div class="shots"><figure class="wallet"><img src="img/metamask/aprovar.png" alt="MetaMask: Spending cap request"></figure></div>
+    <div class="note normal"><b>É normal</b>O título "Spending cap request" e a frase "This site wants permission to withdraw your tokens". É assim que a MetaMask descreve qualquer aprovação.</div>
+    <div class="note check"><b>Confira</b>"Spending cap" = o valor que você escolheu. "Spender" = o endereço do contrato que a página mostra. Então clique em <b>Confirmar</b> e espere alguns segundos.</div>
+  </li>
+  <li>
+    <h3>Clique em "Continuar para o passo 2: migrar"</h3>
+    <p>A aprovação foi confirmada, mas o WBX ainda não foi migrado. Não pare aqui.</p>
+    <div class="shots"><figure class="page"><img src="img/pagina/03-passo1-concluido.png" alt="Passo 1 de 2 concluído"></figure></div>
+  </li>
+  <li>
+    <h3>Leia o resumo e clique em "Migrar"</h3>
+    <div class="shots"><figure class="page"><img src="img/pagina/04-painel-migrar.png" alt="Painel com o resumo da migração e o botão Migrar"></figure></div>
+    <div class="note stop"><b>Atenção</b>O aviso amarelo diz quanto será queimado e enviado. Isso não pode ser desfeito.</div>
+  </li>
+  <li>
+    <h3>Na MetaMask, confira e confirme a migração</h3>
+    <div class="shots"><figure class="wallet"><img src="img/metamask/migrar.png" alt="MetaMask: Transaction request"></figure></div>
+    <div class="note normal"><b>É normal</b>A MetaMask mostra só "Transaction request", sem o valor em WBX.</div>
+    <div class="note check"><b>Confira</b>"Interacting with" = o endereço do contrato que a página mostra. Então clique em <b>Confirmar</b>.</div>
+  </li>
+  <li>
+    <h3>Pronto! Adicione o WBX novo à MetaMask</h3>
+    <p>Clique em "Adicionar WBX à carteira" e, na MetaMask, em "Adicionar token". Sem isso, o saldo novo não aparece na lista.</p>
+    <div class="shots">
+      <figure class="page"><img src="img/pagina/05-concluido.png" alt="Migração concluída"></figure>
+      <figure class="wallet"><img src="img/metamask/adicionar-token.png" alt="MetaMask: Adicionar tokens sugeridos"></figure>
+    </div>
+    <div class="note done"><b>Migração concluída</b>O WBX novo está na mesma carteira.</div>
+  </li>
+</ol>
+<p class="top"><a href="#topo">↑ Voltar ao topo</a></p>
+</section>
+
+<!-- ============================== LEDGER NANO ============================== -->
+<h2 id="ledger-nano" class="brand"><img class="logo" src="img/logos/ledger.svg" alt="" width="36" height="36">Ledger Nano S Plus / Nano X</h2>
+<section>
+<p>Os passos na página e na MetaMask são os mesmos do <a href="#metamask">guia da MetaMask</a>. Aqui está o que muda no aparelho. Botão da direita = avançar; os dois botões juntos = confirmar.</p>
+<ol class="steps">
+  <li>
+    <h3>Abra o app Ethereum no aparelho</h3>
+    <p>Conecte, desbloqueie com o PIN e abra o app Ethereum. Ele precisa ficar aberto até o fim.</p>
+    <div class="shots device"><figure><img src="img/ledger-nano/01-home.png" alt="Ethereum app is ready"></figure></div>
+  </li>
+  <li>
+    <h3>Ative o Blind signing (uma vez só)</h3>
+    <p>Avance até "App settings" e aperte os dois botões. Em "Blind signing", aperte os dois botões para mudar de Disabled para <b>Enabled</b>. Depois volte (Back).</p>
+    <div class="shots device">
+      <figure><img src="img/ledger-nano/10-settings.png" alt="App settings"><figcaption>App settings</figcaption></figure>
+      <figure><img src="img/ledger-nano/11-settings-blind-off.png" alt="Blind signing Disabled"><figcaption>Antes: Disabled</figcaption></figure>
+      <figure><img src="img/ledger-nano/12-settings-blind-on.png" alt="Blind signing Enabled"><figcaption>Depois: Enabled</figcaption></figure>
+    </div>
+    <div class="note normal"><b>Por que isso?</b>Sem essa opção, a Ledger recusa a migração e mostra a tela abaixo. Depois de migrar, você pode desativar de novo.</div>
+    <div class="shots device"><figure><img src="img/ledger-nano/09-claim-blind-off.png" alt="Blind signing must be enabled in settings"><figcaption>Se esquecer de ativar</figcaption></figure></div>
+  </li>
+  <li>
+    <h3>Conecte a carteira na página</h3>
+    <p>Na página, "Conectar carteira" e escolha a conta da Ledger na MetaMask. Conectar não pede nada no aparelho.</p>
+  </li>
+  <li>
+    <h3>Aprovar: confira no aparelho e confirme</h3>
+    <p>Depois de confirmar na MetaMask, avance pelas telas com o botão da direita.</p>
+    <div class="shots device">
+      <figure><img src="img/ledger-nano/02-approve.png" alt="Review transaction to approve ERC20 token"><figcaption>Início</figcaption></figure>
+      <figure><img src="img/ledger-nano/04-approve.png" alt="Approve 1000 WBX"><figcaption>Confira o valor</figcaption></figure>
+      <figure><img src="img/ledger-nano/05-approve.png" alt="Approve to 0x0A56…"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/ledger-nano/06-approve.png" alt="Max fees"><figcaption>Taxa máxima</figcaption></figure>
+      <figure><img src="img/ledger-nano/07-approve.png" alt="Sign transaction"><figcaption>Aperte os dois botões</figcaption></figure>
+    </div>
+  </li>
+  <li>
+    <h3>Na página, "Continuar para o passo 2: migrar" e depois "Migrar"</h3>
+    <p>Confirme na MetaMask como no guia dela.</p>
+  </li>
+  <li>
+    <h3>Migrar: aceite o aviso, confira o endereço e confirme</h3>
+    <div class="shots device">
+      <figure><img src="img/ledger-nano/13-claim-warning.png" alt="Blind signing ahead"><figcaption>Aperte os dois botões para seguir</figcaption></figure>
+      <figure><img src="img/ledger-nano/16-claim.png" alt="To 0x0A56…"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/ledger-nano/17-claim.png" alt="Max fees"><figcaption>Taxa máxima</figcaption></figure>
+      <figure><img src="img/ledger-nano/18-claim.png" alt="Tx hash"><figcaption>Código da transação (só avance)</figcaption></figure>
+      <figure><img src="img/ledger-nano/20-claim.png" alt="Accept risk and sign transaction"><figcaption>Aperte os dois botões</figcaption></figure>
+    </div>
+    <div class="note normal"><b>É normal</b>O aviso "Blind signing ahead" e o aparelho não mostrar o valor em WBX nesta etapa. O que você confere é o endereço em "To".</div>
+  </li>
+  <li>
+    <h3>Pronto! Adicione o WBX novo à carteira</h3>
+    <p>Na página, "Adicionar WBX à carteira". Se quiser, volte o Blind signing para Disabled.</p>
+    <div class="note done"><b>Migração concluída</b>O WBX novo está na mesma conta da Ledger.</div>
+  </li>
+</ol>
+<p class="top"><a href="#topo">↑ Voltar ao topo</a></p>
+</section>
+
+<!-- ============================== LEDGER FLEX ============================== -->
+<h2 id="ledger-flex" class="brand"><img class="logo" src="img/logos/ledger.svg" alt="" width="36" height="36">Ledger Flex / Stax</h2>
+<section>
+<p>Os passos na página e na MetaMask são os mesmos do <a href="#metamask">guia da MetaMask</a>. Aqui está o que muda no aparelho. Telas da Flex; a Stax é parecida.</p>
+<ol class="steps">
+  <li>
+    <h3>Abra o app Ethereum e ative o Blind signing</h3>
+    <p>No app Ethereum, toque na engrenagem (canto superior direito) e ligue <b>Blind signing</b>.</p>
+    <div class="shots device touch">
+      <figure><img src="img/ledger-flex/01-home.png" alt="App Ethereum"><figcaption>Toque na engrenagem</figcaption></figure>
+      <figure><img src="img/ledger-flex/02-settings-blind-off.png" alt="Blind signing desligado"><figcaption>Antes: desligado</figcaption></figure>
+      <figure><img src="img/ledger-flex/08-settings-blind-on.png" alt="Blind signing ligado"><figcaption>Depois: ligado</figcaption></figure>
+    </div>
+    <div class="note normal"><b>Se esquecer</b>Na hora de migrar, a Flex mostra "This transaction cannot be clear-signed". Toque em "Go to settings", ligue o Blind signing e repita o passo 2 na página.</div>
+    <div class="shots device touch"><figure><img src="img/ledger-flex/07-claim-blind-off.png" alt="This transaction cannot be clear-signed"></figure></div>
+  </li>
+  <li>
+    <h3>Aprovar: deslize, confira e segure para assinar</h3>
+    <div class="shots device touch">
+      <figure><img src="img/ledger-flex/03-approve.png" alt="Review transaction"><figcaption>Deslize para revisar</figcaption></figure>
+      <figure><img src="img/ledger-flex/04-approve.png" alt="Approve 1000 WBX, Approve to"><figcaption>Confira valor e endereço</figcaption></figure>
+      <figure><img src="img/ledger-flex/05-approve.png" alt="Max fees"><figcaption>Taxa máxima</figcaption></figure>
+      <figure><img src="img/ledger-flex/06-approve.png" alt="Hold to sign"><figcaption>Mantenha o dedo em "Hold to sign"</figcaption></figure>
+    </div>
+  </li>
+  <li>
+    <h3>Migrar: toque em "Accept risk and continue"</h3>
+    <div class="shots device touch"><figure><img src="img/ledger-flex/09-claim-warning.png" alt="Blind signing ahead"></figure></div>
+    <div class="note stop"><b>Atenção a esta tela</b>O botão grande é "Back to safety" e cancela a migração. Para seguir, toque no texto <b>"Accept risk and continue"</b>, logo abaixo.</div>
+  </li>
+  <li>
+    <h3>Confira o endereço e segure para assinar</h3>
+    <div class="shots device touch">
+      <figure><img src="img/ledger-flex/11-claim.png" alt="To 0x0A56…"><figcaption>Confira o endereço em "To"</figcaption></figure>
+      <figure><img src="img/ledger-flex/12-claim.png" alt="Transaction hash"><figcaption>Código da transação (só avance)</figcaption></figure>
+      <figure><img src="img/ledger-flex/13-claim.png" alt="Hold to sign"><figcaption>Mantenha o dedo em "Hold to sign"</figcaption></figure>
+    </div>
+  </li>
+  <li>
+    <h3>Pronto! Adicione o WBX novo à carteira</h3>
+    <div class="note done"><b>Migração concluída</b>Clique em "Adicionar WBX à carteira" na página. Se quiser, desligue o Blind signing de novo.</div>
+  </li>
+</ol>
+<p class="top"><a href="#topo">↑ Voltar ao topo</a></p>
+</section>
+
+<!-- ============================== TREZOR SAFE 3 ============================== -->
+<h2 id="trezor-safe3" class="brand"><img class="logo" src="img/logos/trezor.svg" alt="" width="36" height="36">Trezor Safe 3</h2>
+<section>
+<p>Os passos na página são os mesmos do <a href="#metamask">guia da MetaMask</a>. A Trezor não precisa de configuração antes. Botão da direita = avançar.</p>
+<ol class="steps">
+  <li>
+    <h3>Aprovar: confira e segure para assinar</h3>
+    <div class="shots device">
+      <figure><img src="img/trezor-safe3/aprovar-1.png" alt="Token approval"><figcaption>Início</figcaption></figure>
+      <figure><img src="img/trezor-safe3/aprovar-2-endereco.png" alt="Approve to"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/trezor-safe3/aprovar-3-valor.png" alt="Amount allowance"><figcaption>Confira o valor</figcaption></figure>
+      <figure><img src="img/trezor-safe3/aprovar-5-segure.png" alt="Summary, hold to confirm"><figcaption>Segure o botão para assinar</figcaption></figure>
+    </div>
+  </li>
+  <li>
+    <h3>Migrar: avance pelas telas de código</h3>
+    <p>Aparecem cerca de 17 telas com letras e números ("Data"). Só avance com o botão da direita; na última, confirme.</p>
+    <div class="shots device">
+      <figure><img src="img/trezor-safe3/migrar-1-dados.png" alt="Data 36 / 580 bytes"><figcaption>Primeira tela de dados</figcaption></figure>
+      <figure><img src="img/trezor-safe3/migrar-2-dados-fim.png" alt="Data 580 / 580 bytes"><figcaption>Última tela de dados</figcaption></figure>
+    </div>
+    <div class="note normal"><b>É normal</b>Essas telas são os dados da transação. Não é erro.</div>
+  </li>
+  <li>
+    <h3>Confira o contrato e segure para assinar</h3>
+    <div class="shots device">
+      <figure><img src="img/trezor-safe3/migrar-3-contrato.png" alt="Contract address"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/trezor-safe3/migrar-4-valor.png" alt="Amount 0 Wei ETH"><figcaption>Segure o botão para assinar</figcaption></figure>
+    </div>
+    <div class="note normal"><b>É normal: "Amount: 0 Wei ETH"</b>Esse campo mostra o ETH enviado, que é zero. O WBX migrado está dentro dos dados.</div>
+  </li>
+  <li>
+    <h3>Pronto! Adicione o WBX novo à carteira</h3>
+    <div class="note done"><b>Migração concluída</b>Clique em "Adicionar WBX à carteira" na página.</div>
+  </li>
+</ol>
+<p class="top"><a href="#topo">↑ Voltar ao topo</a></p>
+</section>
+
+<!-- ============================== TREZOR SAFE 5 ============================== -->
+<h2 id="trezor-safe5" class="brand"><img class="logo" src="img/logos/trezor.svg" alt="" width="36" height="36">Trezor Safe 5</h2>
+<section>
+<p>Os passos na página são os mesmos do <a href="#metamask">guia da MetaMask</a>. A Trezor não precisa de configuração antes. Toque na tela para avançar.</p>
+<ol class="steps">
+  <li>
+    <h3>Aprovar: confira e segure para assinar</h3>
+    <div class="shots device color">
+      <figure><img src="img/trezor-safe5/aprovar-1.png" alt="Token approval"><figcaption>Início</figcaption></figure>
+      <figure><img src="img/trezor-safe5/aprovar-2-endereco.png" alt="Approve to"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/trezor-safe5/aprovar-3-valor.png" alt="Amount allowance"><figcaption>Confira o valor</figcaption></figure>
+      <figure><img src="img/trezor-safe5/aprovar-4-taxa.png" alt="Summary"><figcaption>Segure para assinar</figcaption></figure>
+    </div>
+  </li>
+  <li>
+    <h3>Migrar: confira o contrato e segure para assinar</h3>
+    <div class="shots device color">
+      <figure><img src="img/trezor-safe5/migrar-1-dados.png" alt="Data, 580 bytes"><figcaption>Dados da transação: toque para seguir</figcaption></figure>
+      <figure><img src="img/trezor-safe5/migrar-2-contrato.png" alt="Contract address"><figcaption>Confira o endereço do contrato</figcaption></figure>
+      <figure><img src="img/trezor-safe5/migrar-3-valor.png" alt="Amount 0 Wei ETH"><figcaption>Segure para assinar</figcaption></figure>
+      <figure><img src="img/trezor-safe5/assinado.png" alt="Transaction signed"><figcaption>Assinado</figcaption></figure>
+    </div>
+    <div class="note normal"><b>É normal: "Amount 0 Wei ETH"</b>Esse campo mostra o ETH enviado, que é zero. O WBX migrado está dentro dos dados.</div>
+  </li>
+  <li>
+    <h3>Pronto! Adicione o WBX novo à carteira</h3>
+    <div class="note done"><b>Migração concluída</b>Clique em "Adicionar WBX à carteira" na página.</div>
+  </li>
+</ol>
+<p class="top"><a href="#topo">↑ Voltar ao topo</a></p>
+</section>
+
+<!-- ============================== PROBLEMAS ============================== -->
+<h2 id="problemas">Se algo der errado</h2>
+<details><summary>"Você cancelou na carteira"</summary><p>Nada foi enviado e nenhuma taxa foi cobrada. Clique no botão da página de novo quando quiser.</p></details>
+<details><summary>"ETH insuficiente para a taxa"</summary><p>Coloque um pouco de ETH (cerca de 0,005) na mesma carteira e tente de novo.</p></details>
+<details><summary>"A carteira se desconectou deste site"</summary><p>Acontece quando a extensão reinicia ou o site é desconectado. Clique no botão da carteira, no topo da página, conecte de novo e repita o passo.</p></details>
+<details><summary>"Rede errada"</summary><p>Clique no botão do aviso e aceite a troca para a rede Ethereum na sua carteira.</p></details>
+<details><summary>Ledger: "Blind signing must be enabled" ou "cannot be clear-signed"</summary><p>Ative o Blind signing no app Ethereum (veja o guia da <a href="#ledger-nano">Nano</a> ou da <a href="#ledger-flex">Flex</a>) e clique em "Migrar" de novo.</p></details>
+<details><summary>Aprovei, mas fechei a página antes de migrar</summary><p>Sua aprovação continua valendo. Abra a página e conecte a mesma carteira. Se você aprovou só uma parte, digite o mesmo valor que aprovou: o botão vira "Migrar" e você faz só o passo 2.</p></details>
+<details><summary>Migrei, mas não vejo o WBX novo na carteira</summary><p>Clique em "Adicionar WBX à carteira" na página. Se não funcionar, adicione o token manualmente pelo endereço do WBX novo que aparece em "Endereços oficiais", no fim da página de migração.</p></details>
+
+<footer>
+  <p>Telas de exemplo feitas num ambiente de teste: valores, endereços e alguns nomes (rede "Foundry", site "localhost") serão diferentes na migração real. Confira sempre os endereços oficiais publicados pela Wibx.</p>
+</footer>
+
+</main>
+</body>
+</html>
