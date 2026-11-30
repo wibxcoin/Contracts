@@ -56,3 +56,34 @@ test('ErrorAlert allowanceLow renders the secondary button when onSecondary is p
   fireEvent.click(screen.queryAllByRole('button')[1]!);
   expect(onSecondary.mock.calls.length).toBe(1);
 });
+
+test('ErrorAlert adds a collapsed "O que isso quer dizer?" disclosure only for keys that define err.<k>.more (E1)', () => {
+  const got = ERROR_KEYS.filter((k) => {
+    const { unmount } = render(<ErrorAlert k={k} vars={VARS} />);
+    const d = document.querySelector('.alert details.more') as HTMLDetailsElement | null;
+    const ok = !!d && !d.open && d.querySelector('summary')?.textContent === 'O que isso quer dizer?' && d.querySelector('p')?.textContent === t('pt-BR', `err.${k}.more` as never, VARS);
+    unmount();
+    return ok;
+  });
+  expect(ser(got)).toBe(
+    ser(['notEligible', 'noOldBalance', 'wrongNetwork', 'noGas', 'allowanceLow', 'rootMismatch', 'rpcFailed', 'simulationFailed', 'txReverted', 'safeServiceFailed']),
+  );
+});
+
+test('ErrorAlert links the official-channels page for the texts that mention them, never anything else (E2)', () => {
+  const got = ERROR_KEYS.flatMap((k) => {
+    const { unmount } = render(<ErrorAlert k={k} vars={VARS} />);
+    const links = screen.queryAllByRole('link').map((a) => [k, a.textContent, a.getAttribute('href')]);
+    unmount();
+    return links;
+  });
+  expect(ser(got)).toBe(
+    ser([
+      ['blocked', 'Ver os canais oficiais', '/verificar/'],
+      ['rootMismatch', 'Ver os canais oficiais', '/verificar/'],
+    ]),
+  );
+  // Every text that sends the user to the official channels has that link.
+  const mention = ERROR_KEYS.filter((k) => /canais oficiais/.test(t('pt-BR', `err.${k}.body`)));
+  expect(ser(mention)).toBe(ser(['blocked', 'rootMismatch']));
+});

@@ -109,6 +109,14 @@ dd {
   overflow-wrap: anywhere;
 }
 
+/* G1: full addresses and exact amounts (no spaces) appear inside running text; a word that does not fit breaks instead
+   of pushing the page sideways at 320px. Words that fit are never split. */
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
 /* The exact amount (digits, dots and a comma, no space) sits inside these paragraphs: let it wrap at 320px. */
 .summary,
 .steps,
@@ -472,4 +480,208 @@ input[aria-invalid="true"] {
 /* Link to the per-wallet step-by-step guide (/guia/) on the start screen. */
 .guide-link a {
   font-weight: 600;
+}
+
+/* A2: the official-site line, full-bleed under the fork banner and above the header bar, aligned with the column. */
+.site-id {
+  padding-inline: max(var(--page-pad), calc((100% - 640px) / 2 + var(--page-pad)));
+  padding-block: var(--space-sm);
+  background: #EEF2FF;
+  color: #1E3A8A;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Callouts: the exchange-customer warning (B1) and the first-visit bookmark invite (A3). Text/background pairs keep
+   a contrast ratio of at least 7:1. */
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: 8px;
+  border: 1px solid;
+}
+
+.callout h2 {
+  font-size: 18px;
+}
+
+.callout-warn {
+  background: #FFFBEB;
+  border-color: #F59E0B;
+  color: #78350F;
+}
+
+.callout-info {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1E3A8A;
+}
+
+.callout .hint {
+  color: inherit;
+}
+
+.bookmark {
+  margin-top: var(--space-lg);
+}
+
+.step-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* C1: always visible, after the current screen. */
+.never {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-error);
+  border-radius: 8px;
+}
+
+.never ul,
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-left: var(--space-lg);
+  list-style: disc;
+}
+
+.card ul.bullets > li {
+  display: list-item;
+}
+
+.never-close {
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+/* G3 glossary and the error alerts' "O que isso quer dizer?" (E1): native <details>, keyboard operable. */
+.glossary {
+  margin-top: var(--space-lg);
+  padding: 0 var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+summary::-webkit-details-marker {
+  margin-right: var(--space-sm);
+}
+
+summary::before {
+  content: "▸";
+  margin-right: var(--space-sm);
+}
+
+details[open] > summary::before {
+  content: "▾";
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.glossary dl {
+  padding-bottom: var(--space-md);
+}
+
+.glossary dt {
+  margin-top: var(--space-sm);
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.alert .more summary {
+  color: var(--color-error);
+  text-decoration: underline;
+}
+
+.alert .more p {
+  color: var(--color-text);
+}
+
+.alert .link {
+  color: var(--color-error);
+}
+
+/* C2, C5: what the wallet will show. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: #F9FAFB;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.preview dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* G1: a full address wraps inside its box at any width; the copy button keeps a large touch target. */
+.value-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.value-copy > .mono {
+  flex: 1 1 20ch;
+  min-width: 0;
+}
+
+.btn.btn-copy {
+  width: auto;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.copy-status {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* H2: footer with the same-origin links and the disclaimer, full-bleed and aligned with the column. */
+.site-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-xl) max(var(--page-pad), calc((100% - 640px) / 2 + var(--page-pad)));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-lg);
+}
+
+.disclaimer {
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.5;
 }

@@ -32,6 +32,8 @@ export function parseAmount(s: string): bigint | null {
   return /^\d+([.,]\d{0,18})?$/.test(v) ? parseUnits(v.replace(',', '.'), 18) : null;
 }
 
-export function shortAddress(a: string): string {
-  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+// C5: a fee in wei as ETH, cut (never rounded up) to 6 fraction digits; dust below that shows as < 0.000001.
+const MICRO = 10n ** 12n; // 0.000001 ETH
+export function formatEth(x: bigint, lang: Lang): string {
+  return x > 0n && x < MICRO ? `< ${fmt(MICRO, lang, 6)}` : fmt(x, lang, 6);
 }

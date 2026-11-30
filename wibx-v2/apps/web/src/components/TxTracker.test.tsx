@@ -263,7 +263,7 @@ test('TxTracker success: a confirmed claim shows Migração concluída; Adiciona
   const asset = { type: 'ERC20', options: { address: BUILD.wbx, symbol: 'WBX', decimals: 18 } };
   expect(ser([body, msgs, h.watch, BUILD.wbx])).toBe(
     ser([
-      '1.234 WBX novo foram enviados para 0x8CE1…2C00. O WBX antigo correspondente foi queimado.',
+      `1.234 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 1.234 WBX novo foram enviados para a sua carteira ${MB}.`,
       ['WBX adicionado à carteira.', failed, failed],
       [asset, asset, asset],
       '0x54B4c9DbEBE49AF407246d62f0b4f2A3F85CaDA9',
@@ -293,6 +293,50 @@ test('TxTracker success card is a sibling section.card after the tracker card, t
       watch?.matches(':empty'),
     ]),
   ).toBe(ser([true, 'SECTION', 'card', true, 'Acompanhamento', 0, 'polite', true]));
+});
+
+test('TxTracker success shows the new token address in full with copy, the fake-token warning and the leftover approval read on-chain (D1-D3)', async () => {
+  run([A, B]);
+  act(() => {
+    h.set(A.id, ok(A.id as Hex, A));
+    h.set(B.id, ok(B.id as Hex, B));
+  });
+  await waitFor(() => expect(screen.queryByText('0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.')).not.toBeNull());
+  const card = screen.queryByRole('heading', { level: 2, name: 'Migração concluída' })?.parentElement;
+  const labels = [...(card?.querySelectorAll('.address-label') ?? [])].map((x) => [x.textContent, x.nextElementSibling?.textContent]);
+  expect(
+    ser([
+      labels,
+      card?.querySelector('.value-copy .mono')?.textContent,
+      screen.queryByRole('button', { name: 'Copiar Endereço do WBX novo (token)' }) !== null,
+      card?.querySelector('.note')?.textContent,
+    ]),
+  ).toBe(
+    ser([
+      [
+        ['Endereço do WBX novo (token)', `${BUILD.wbx}Copiar`],
+        ['Aprovação restante para o Migrator (lida na rede agora)', '0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.'],
+      ],
+      BUILD.wbx,
+      true,
+      'Existem tokens falsos com o mesmo nome. Se adicionar manualmente, confira o endereço.',
+    ]),
+  );
+});
+
+test('TxTracker success reports a leftover approval amount, and the read error when the network fails', async () => {
+  run([B], { state: { allowance: { [mb]: 5n * WBX } } });
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  const left = '5 WBX. Sobrou porque a aprovação foi maior que a quantidade migrada. Ela só deixa o Migrator migrar WBX antigo desta carteira.';
+  await waitFor(() => expect(screen.queryByText(left)).not.toBeNull());
+  cleanup();
+  run([B], { state: { fail: true } });
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
+  const leftover = () => screen.queryByText('Aprovação restante para o Migrator (lida na rede agora)')?.nextElementSibling?.textContent;
+  const first = leftover();
+  await waitFor(() => expect(leftover()).toBe('Não foi possível ler a rede'));
+  expect(first).toBe('Lendo saldos na rede…');
 });
 
 test('TxTracker success without a connected wallet offers no add button; a confirmed approve alone shows no success card', async () => {
@@ -393,7 +437,7 @@ test('TxTracker calls row whose wallet cannot answer: Confirmada only on a Migra
   run([C1, C3, C4], { state: { claimed: { [mb]: 1100n * WBX }, logs } });
   await waitFor(() => expect(badges()[0]?.[1]).toBe('✓ Confirmada'));
   expect(ser([badges(), screen.queryByText('Migração concluída')?.closest('section')?.querySelector('p')?.textContent])).toBe(
-    ser([[['badge badge-confirmed', '✓ Confirmada'], PENDING, PENDING], '400 WBX novo foram enviados para 0x8CE1…2C00. O WBX antigo correspondente foi queimado.']),
+    ser([[['badge badge-confirmed', '✓ Confirmada'], PENDING, PENDING], `400 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 400 WBX novo foram enviados para a sua carteira ${MB}.`]),
   );
 });
 

@@ -5,7 +5,8 @@ import { decodeFunctionResult, encodeFunctionData, erc20Abi, type Abi, type Hex 
 import { migratorAbi } from '../src/abi.ts';
 import { installTestWallet } from './wallet.ts';
 
-const RPC = 'http://127.0.0.1:8545';
+// The fork's RPC (rehearse.sh ANVIL_PORT); the dist under test must be built with the same VITE_RPC_URL.
+const RPC = process.env.VITE_RPC_URL || 'http://127.0.0.1:8545';
 const WBX = '0x54B4c9DbEBE49AF407246d62f0b4f2A3F85CaDA9';
 const MIGRATOR = '0x0A56757D3B182900437117fDd8FD92f8235dc8f1';
 const OLD = '0xbB97e381F1d1e94ffa2A5844F6875e6146981009';
@@ -110,9 +111,9 @@ test('holder connects the injected wallet and sees their own migration panel', a
   const external = await guard(page);
   await page.addInitScript(installTestWallet, { rpc: RPC, account: MB });
   await page.goto('/');
-  await expect(page.getByRole('note')).toHaveText('Ambiente de teste: fork local (chain 31337). Não use fundos reais.');
+  await expect(page.getByRole('note')).toHaveText('Ambiente de teste: fork local (chain 31337). Não use fundos de verdade.');
   await page.locator('main').getByRole('button', { name: 'Conectar carteira' }).click();
-  await expect(page.getByRole('button', { name: 'Carteira conectada 0x8CE1…2C00. Abrir detalhes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Carteira conectada ${MB}. Abrir detalhes` })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sua migração' })).toBeVisible();
   await expect(page.locator('dt', { hasText: 'Saldo de WBX novo' }).locator('+ dd')).toHaveText('0');
   expect(external).toEqual([]);
@@ -170,7 +171,9 @@ test('holder approves exactly and migrates (2 tx)', async ({ page }) => {
   await expect(rows(page).nth(0)).toContainText('Aprovação');
   await expect(rows(page).nth(1)).toContainText('Migração');
   for (const i of [0, 1]) await expect(rows(page).nth(i)).toContainText('Confirmada');
-  await expect(page.getByText(`${AMOUNT} WBX novo foram enviados para 0x8CE1…2C00`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`${AMOUNT} WBX novo foram enviados para a sua carteira ${MB}`, { exact: false })).toBeVisible();
+  // D3: the Migrator allowance left after the exact approve, read on-chain by the success card.
+  await expect(page.getByText('0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.')).toBeVisible();
   await page.getByRole('button', { name: 'Adicionar WBX à carteira' }).click();
   await expect(page.getByText('WBX adicionado à carteira.')).toBeVisible();
   await page.screenshot({ path: 'test-results/07-05-screen3-success.png', fullPage: true });
@@ -303,15 +306,15 @@ test('1280px: the fork banner and the header bar span the viewport and line up w
   expect(card.width).toBeLessThanOrEqual(640);
   expect(await hOverflow(page)).toEqual([]);
   await page.screenshot({ path: 'test-results/07-08-1280-screen1.png', fullPage: true });
-  // Connected Screen 2: the idle live region stays in the DOM, empty, and adds no gap between the address and the <dl>.
+  // Connected Screen 2: the idle live region stays in the DOM, empty, and adds no gap between the address hint and the <dl>.
   await page.locator('main').getByRole('button', { name: 'Conectar carteira' }).click();
   await expect(page.getByRole('button', { name: `Aprovar ${AMOUNT} WBX` })).toBeEnabled({ timeout: 30_000 });
   const live = page.locator('main section.card > p[aria-live="polite"]');
   await expect(live).toBeAttached();
   await expect(live).toBeEmpty();
-  const mono = await box(page.locator('main section.card > p.mono'));
+  const hint = await box(page.locator('main section.card > p.mono + p.hint'));
   const dl = await box(page.locator('main section.card > dl'));
-  expect(dl.y - (mono.y + mono.height)).toBeCloseTo(16, 0);
+  expect(dl.y - (hint.y + hint.height)).toBeCloseTo(16, 0);
   expect(await hOverflow(page)).toEqual([]);
   await page.screenshot({ path: 'test-results/07-08-1280-screen2.png', fullPage: true });
   expect(external).toEqual([]);
@@ -322,16 +325,16 @@ test('language switch: EN translates copy, <html lang>, the title and number for
   await page.addInitScript(installTestWallet, { rpc: RPC, account: MB });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
-  await expect(page).toHaveTitle('Migração WiBX');
+  await expect(page).toHaveTitle('Migração Wibx');
   await page.getByRole('button', { name: 'EN', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Migrate your WBX' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page).toHaveTitle('WiBX Migration');
+  await expect(page).toHaveTitle('Wibx Migration');
   await expect(page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'EN', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'PT', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Migre seu WBX' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
-  await expect(page).toHaveTitle('Migração WiBX');
+  await expect(page).toHaveTitle('Migração Wibx');
   await page.getByRole('button', { name: 'EN', exact: true }).click();
   await page.locator('main').getByRole('button', { name: 'Connect wallet' }).click();
   await expect(page.getByRole('heading', { name: 'Your migration' })).toBeVisible();
@@ -339,4 +342,38 @@ test('language switch: EN translates copy, <html lang>, the title and number for
   await page.getByRole('button', { name: 'PT', exact: true }).click();
   await expect(page.locator('dt', { hasText: 'Migrável agora' }).locator('+ dd')).toContainText(AMOUNT);
   expect(external).toEqual([]);
+});
+
+// A: the official-site line on top and the first-visit bookmark invite, gone after Entendi and on the next load.
+test('site identity line and the first-visit bookmark invite', async ({ page }) => {
+  const external = await guard(page);
+  await page.goto('/');
+  await expect(page.locator('.site-id')).toHaveText('Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io.');
+  await expect(page.getByRole('region', { name: 'Este site nunca pede' })).toBeVisible();
+  await page.getByRole('button', { name: 'Entendi' }).click();
+  await expect(page.getByRole('button', { name: 'Entendi' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Migre seu WBX' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Entendi' })).toHaveCount(0);
+  expect(external).toEqual([]);
+});
+
+// F1: the verification page is part of the same build and origin, under the same CSP, with the build's addresses.
+test('/verificar/ shows the official addresses from the build, with no external request and no CSP error', async ({ page }) => {
+  const cspErrors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && m.text().includes('Content Security Policy')) cspErrors.push(m.text());
+  });
+  const external = await guard(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Como verificar o site oficial' }).click();
+  await expect(page).toHaveURL(/\/verificar\/$/);
+  await expect(page).toHaveTitle('Como verificar | Migração Wibx');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Como verificar se você está no site oficial');
+  const text = await page.locator('body').innerText();
+  for (const a of [MIGRATOR, WBX, OLD]) expect(text).toContain(a);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await hOverflow(page)).toEqual([]);
+  expect(external).toEqual([]);
+  expect(cspErrors).toEqual([]);
 });

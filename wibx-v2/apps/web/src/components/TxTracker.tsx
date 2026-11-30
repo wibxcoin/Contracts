@@ -3,7 +3,8 @@
 // and its stored entry to the new hash. `replaced` (another tx took the nonce, CR-03) and `cancelled` are not followed:
 // the old wait resolves with that tx's receipt, whose hash differs from the row's, so the row is Falhou. A final receipt removes the entry from storage while the row keeps its final state; chain state also clears
 // an entry whose step is already done (approve: allowance >= amount; claim/atomic: claimed >= base + amount). The explorer link
-// exists only on chain 1. A confirmed claim/atomic row shows the success card; the watched token is always BUILD.wbx.
+// exists only on chain 1. A confirmed claim/atomic row shows the success card (D: what was burned and sent, the new
+// token address in full with the fake-token warning, the leftover approval); the watched token is always BUILD.wbx.
 // CR-01: Migrator.claimed is cumulative, so a claim/atomic entry's step is done only at claimed >= base + amount (base =
 // claimed at send time); an entry without base is never settled by chain state.
 // 07-06: an atomic batch (kind calls) is one row waiting on useWaitForCallsStatus (timeout 0); wallet_getCallsStatus
@@ -27,9 +28,10 @@ import { BUILD, explorerUrl } from '../build.ts';
 import { useEligibility, type Eligibility } from '../eligibility.ts';
 import { receiptErrorKey } from '../errors.ts';
 import { isContractAccount, useSafeTx } from '../safe.ts';
-import { formatAmount, shortAddress } from '../format.ts';
+import { formatAmount } from '../format.ts';
 import { LangContext, useT, type Key } from '../i18n.ts';
 import { removeTx, replaceTx, upsertTx, type Step, type TxEntry } from '../txStore.ts';
+import { Value } from './Address.tsx';
 import { ErrorAlert } from './ErrorAlert.tsx';
 
 type Status = 'pending' | 'confirmed' | 'failed' | 'replaced' | 'queued';
@@ -181,6 +183,26 @@ function CallsRow({ account, entry, onConfirmed, onBack }: {
   );
 }
 
+// D3: the Migrator allowance left after the migration, read on-chain when the success card mounts (its own query, so
+// never the pre-claim value the eligibility reads still hold for a moment). After a full exact approve it is 0.
+function LeftoverApproval({ account }: { account: Address }) {
+  const tr = useT();
+  const lang = useContext(LangContext);
+  const r = useReadContract({ address: BUILD.oldToken, abi: erc20Abi, functionName: 'allowance', args: [account, BUILD.migrator] });
+  return (
+    <>
+      <p className="address-label">{tr('success.allowance')}</p>
+      <p aria-live="polite">
+        {r.isSuccess
+          ? r.data === 0n
+            ? tr('success.allowanceZero')
+            : tr('success.allowanceLeft', { amount: formatAmount(r.data, lang) })
+          : tr(r.isError ? 'err.rpcFailed.title' : 'loading.reads')}
+      </p>
+    </>
+  );
+}
+
 export function TxTracker({ account, entries, resumed, connected, onChange, onApproved, onBack, autoFocus }: {
   account: Address;
   entries: TxEntry[];
@@ -259,7 +281,10 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
       {success && (
         <section className="card">
           <h2>{tr('success.heading')}</h2>
-          <p>{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), short: shortAddress(account) })}</p>
+          <p>{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), address: account })}</p>
+          <p className="address-label">{tr('success.token')}</p>
+          <Value chainId={BUILD.chainId} kind="address" value={BUILD.wbx} copy={tr('success.token')} />
+          <p className="note">{tr('success.fakeTokens')}</p>
           {connected && (
             <>
               <button type="button" className="btn btn-primary" onClick={add}>
@@ -270,6 +295,7 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
               </p>
             </>
           )}
+          <LeftoverApproval account={account} />
         </section>
       )}
     </>

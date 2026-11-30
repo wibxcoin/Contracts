@@ -29,18 +29,19 @@ afterEach(() => {
 
 const MB = '0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00';
 const STATE = { root: BUILD.root };
-const BANNER = 'Ambiente de teste: fork local (chain 31337). Não use fundos reais.';
+const BANNER = 'Ambiente de teste: fork local (chain 31337). Não use fundos de verdade.';
 // wagmi reports `connecting` until its mount-time reconnect settles, so wait for the idle button.
 const connectButton = async () => {
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Conectar carteira' })).not.toBeNull());
   return screen.queryByRole('button', { name: 'Conectar carteira' });
 };
 
-test('Header on 31337 shows the fork banner as a note above the header, then the WiBX logo', () => {
+test('Header on 31337 shows the fork banner as a note, the official-site line, then the header with the Wibx logo', () => {
   renderWithWagmi(<Header lang="pt-BR" onLang={() => {}} onError={() => {}} />, { state: STATE });
   const note = screen.queryByRole('note');
-  expect(ser([note?.textContent, note?.className, note?.nextElementSibling?.tagName, document.querySelector('header .logo')?.textContent])).toBe(
-    ser([BANNER, 'fork-banner', 'HEADER', 'WiBX']),
+  const site = note?.nextElementSibling;
+  expect(ser([note?.textContent, note?.className, site?.className, site?.textContent, site?.nextElementSibling?.tagName, document.querySelector('header .logo')?.textContent])).toBe(
+    ser([BANNER, 'fork-banner', 'site-id', 'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io.', 'HEADER', 'Wibx']),
   );
 });
 
@@ -52,7 +53,9 @@ test('Header on a chain-1 build has no fork banner', async () => {
   });
   const { Header: H } = await import('./Header.tsx');
   renderWithWagmi(<H lang="pt-BR" onLang={() => {}} onError={() => {}} />, { state: STATE });
-  expect(ser([screen.queryByRole('note'), screen.queryByText(BANNER), document.querySelector('header .logo')?.textContent])).toBe(ser([null, null, 'WiBX']));
+  expect(ser([screen.queryByRole('note'), screen.queryByText(BANNER), document.querySelector('.site-id')?.textContent, document.querySelector('header .logo')?.textContent])).toBe(
+    ser([null, null, 'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io.', 'Wibx']),
+  );
 });
 
 test('Header disconnected shows a secondary Conectar carteira that calls openConnect', async () => {
@@ -69,12 +72,13 @@ test('Header while connecting shows a disabled Conectando…', () => {
   expect(ser([b?.disabled, screen.queryByRole('button', { name: 'Conectar carteira' })])).toBe(ser([true, null]));
 });
 
-test('Header connected shows the short address button that opens the account view', async () => {
+test('Header connected shows Carteira conectada (no shortened address; the full one in its name) and opens the account view', async () => {
   renderWithWagmi(<Header lang="pt-BR" onLang={() => {}} onError={() => {}} />, { state: STATE, connected: MB });
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Carteira conectada 0x8CE1…2C00. Abrir detalhes' })).not.toBeNull());
-  const b = screen.queryByRole('button', { name: 'Carteira conectada 0x8CE1…2C00. Abrir detalhes' });
+  const name = `Carteira conectada ${MB}. Abrir detalhes`;
+  await waitFor(() => expect(screen.queryByRole('button', { name })).not.toBeNull());
+  const b = screen.queryByRole('button', { name });
   if (b) fireEvent.click(b);
-  expect(ser([b?.textContent, h.openAccount.mock.calls.length, h.openConnect.mock.calls.length])).toBe(ser(['0x8CE1…2C00', 1, 0]));
+  expect(ser([b?.textContent, b?.className, h.openAccount.mock.calls.length, h.openConnect.mock.calls.length])).toBe(ser(['Carteira conectada', 'btn btn-secondary', 1, 0]));
 });
 
 test('Header reports a rejected connect through onError with key rejected', async () => {

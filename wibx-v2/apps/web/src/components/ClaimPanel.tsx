@@ -1,8 +1,8 @@
 // Screen 2 (WEB-02, WEB-04, WEB-10). Both modes: the eligibility <dl>, the state alert, the shortfall note and the
 // proof line; one alert under the h1: the read error or rootMismatch first, else `alert` (a wallet error), the flow's or the state's. Connected mode adds the
 // new-balance row and, when eligibility is `ok`, the action (C-08): amount field + Máximo (default and Máximo = the
-// full-precision claimable), the step list with the exact-approve note, the irreversible summary right above the
-// migrate button, and the primary. Send gate: useClaim is enabled only on the build chain, with kind ok (proof verified
+// full-precision claimable), the step list with the exact-approve note, what the wallet will show (WalletPreview),
+// the irreversible summary (with the account in full) right above the migrate button, and the primary. Send gate: useClaim is enabled only on the build chain, with kind ok (proof verified
 // against the on-chain root equal to BUILD.root) and a valid amount; the primary acts only in phase ready. Read-only
 // mode (pasted address) always has the back link, plus the primary connect CTA only when the address can migrate (ok). All text is rendered through React
 // (no raw HTML), so shard or RPC data can never inject markup.
@@ -12,11 +12,12 @@ import { BUILD } from '../build.ts';
 import { useClaim } from '../claim.ts';
 import { useEligibility, useSnapshotDate, type Leaf } from '../eligibility.ts';
 import { alertOf, type Alert } from '../errors.ts';
-import { formatAmount, formatExact, parseAmount, shortAddress } from '../format.ts';
+import { formatAmount, formatExact, parseAmount } from '../format.ts';
 import { LangContext, useT } from '../i18n.ts';
 import type { TxEntry } from '../txStore.ts';
 import { ErrorAlert } from './ErrorAlert.tsx';
 import { useWrongNetwork } from './NetworkGuard.tsx';
+import { WalletPreview } from './WalletPreview.tsx';
 
 const NO_LEAF: Leaf = { cap: 0n, proof: [] };
 // Contract-side amount errors are field errors, not alerts.
@@ -45,6 +46,7 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
   const amt = (x?: bigint | null) => formatAmount(x ?? 0n, lang);
   const done = e.state === 'done' ? e : null;
   const r = done?.result ?? null;
+  const leaf = done?.leaf ?? NO_LEAF;
 
   // null text follows the full-precision claimable (the default, and what Máximo restores). Back from Screen 3 after an
   // approve, the field starts at that approved amount: resetting it to the maximum asked a partial migrator to approve
@@ -57,7 +59,7 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
   const amount = local === null ? parsed : null;
   const claim = useClaim({
     account,
-    leaf: done?.leaf ?? NO_LEAF,
+    leaf,
     amount,
     allowance: r?.allowance ?? 0n,
     claimed: r?.claimed ?? 0n,
@@ -181,18 +183,23 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
                   </>
                 )}
               </ol>
-              <p className="note">{tr('steps.exactNote', { short: shortAddress(BUILD.migrator) })}</p>
+              <p className="note">{tr('steps.exactNote')}</p>
             </>
           )}
           {r.kind === 'ok' && <p>{tr('proof.ok')}</p>}
           {!readOnly && r.kind === 'ok' && (
             <>
-              {/* The one value every wallet shows for both txs (Spender / Approve to / To / Contract address / Interacting
-                  with): full, above the irreversible summary and the button, so the user can compare it on the wallet or device screen. */}
-              <p className="address-label">{tr('panel.checkAddress')}</p>
-              <p className="mono">{BUILD.migrator}</p>
-              <p className="hint">{tr('panel.checkAddressHint')}</p>
-              {(atomic || claim.step === 'claim') && <p className="summary">{tr('confirm.migrate', { amount: exact, short: shortAddress(account) })}</p>}
+              {/* C2, C5: what the wallet will show for the next request (type, exact amount, the Migrator in full, the
+                  estimated fee), above the irreversible summary and the button, to compare on the wallet or device screen. */}
+              <WalletPreview
+                account={account}
+                kind={atomic ? 'atomic' : claim.step}
+                amount={amount}
+                exact={exact}
+                leaf={leaf}
+                enabled={!wrong && local === null}
+              />
+              {(atomic || claim.step === 'claim') && <p className="summary">{tr('confirm.migrate', { amount: exact, address: account })}</p>}
               <button type="button" className="btn btn-primary" disabled={claim.phase !== 'ready' || wrong || local !== null} onClick={claim.send}>
                 {loading || tr(atomic ? 'cta.atomic' : claim.step === 'approve' ? 'cta.approve' : 'cta.migrate', { amount: shown })}
               </button>

@@ -47,12 +47,19 @@ test('OfficialInfo shows rpcFailed when the read fails', async () => {
   await waitFor(() => expect(screen.queryByText('Não foi possível ler a rede')).not.toBeNull());
 });
 
-test('OfficialInfo shows every value in full, with no links on 31337', () => {
+test('OfficialInfo shows every value in full, with no explorer links on 31337', () => {
   renderWithWagmi(<OfficialInfo />, { state: { root: BUILD.root } });
   expect(screen.queryByRole('heading', { name: 'Endereços oficiais' })).not.toBeNull();
   const shown = [BUILD.wbx, BUILD.migrator, BUILD.oldToken, BUILD.root, '26438039', 'rede de teste local (chain 31337)'].map((v) => screen.queryByText(v) !== null);
   expect(ser(shown)).toBe(ser([true, true, true, true, true, true]));
-  expect(screen.queryAllByRole('link').length).toBe(0);
+  // The only link on the fork: the same-origin verification page (E2).
+  expect(ser(screen.queryAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]))).toBe(ser([['Como verificar o site e os canais oficiais', '/verificar/']]));
+});
+
+test('OfficialInfo has a copy button for each address, named after its label (C3)', () => {
+  renderWithWagmi(<OfficialInfo />, { state: { root: BUILD.root } });
+  const names = screen.queryAllByRole('button').map((b) => b.getAttribute('aria-label'));
+  expect(ser(names)).toBe(ser(['Copiar WBX novo (token)', 'Copiar Migrator (contrato que você aprova)', 'Copiar WBX antigo']));
 });
 
 test('OfficialInfo links each address and the block to etherscan.io on chain 1', () => {

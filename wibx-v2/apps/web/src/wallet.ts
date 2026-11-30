@@ -19,7 +19,7 @@ function appKit(projectId: string) {
     networks: [chain],
     projectId,
     themeMode: 'light',
-    metadata: { name: 'WiBX', description: 'Migração WiBX', url: location.origin, icons: [] },
+    metadata: { name: 'Wibx', description: 'Migração Wibx', url: location.origin, icons: [] },
     features: { email: false, socials: false, swaps: false, onramp: false, analytics: false },
     enableCoinbase: false,
     themeVariables: { '--w3m-accent': '#1D4ED8', '--w3m-border-radius-master': '2px', '--w3m-font-family': FONT },

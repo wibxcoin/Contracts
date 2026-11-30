@@ -1,6 +1,7 @@
-// The single page: Header (the fork banner and the header bar, full-width outside the 640px column), then inside the
-// column the wrong-network guard, the current screen (derived from state, no router) and the official-addresses
-// section (WEB-12) on every screen. The account is the pasted lookup, else the connected wallet; a
+// The migration page: Header (the fork banner, the official-site line and the header bar, full-width outside the 640px
+// column), then inside the column the first-visit bookmark invite, the wrong-network guard, the current screen (derived
+// from state, no router), and on every screen the "never asks" block, the glossary and the official-addresses section
+// (WEB-12); the footer (links + disclaimer) closes every screen. The account is the pasted lookup, else the connected wallet; a
 // pasted address other than the connected one is read-only, and a newly connected wallet clears the lookup. Wallet
 // errors (a rejected connect) show under the current screen's heading. Screen 3 (TxTracker) shows once a tx was sent
 // this session, or when storage holds pending entries for the account (resumed, C-07); Back returns to Screen 2, which
@@ -16,19 +17,17 @@ import { ConnectOrLookup } from './components/ConnectOrLookup.tsx';
 import { Header } from './components/Header.tsx';
 import { NetworkGuard } from './components/NetworkGuard.tsx';
 import { OfficialInfo } from './components/OfficialInfo.tsx';
+import { BookmarkInvite, Footer, Glossary, NeverAsks } from './components/Trust.tsx';
 import { TxTracker } from './components/TxTracker.tsx';
 import { BUILD } from './build.ts';
 import { alertOf, errorKey, type Alert, type UiError } from './errors.ts';
-import { LangContext, t, type Lang } from './i18n.ts';
+import { documentLang, LangContext, type Lang } from './i18n.ts';
 import { loadTx, upsertTx, type TxEntry } from './txStore.ts';
 import { openConnect } from './wallet.ts';
 
 export function App() {
   const [lang, setLang] = useState<Lang>('pt-BR');
-  useEffect(() => {
-    document.documentElement.lang = lang;
-    document.title = t(lang, 'app.title');
-  }, [lang]);
+  useEffect(() => documentLang(lang, 'app.title'), [lang]);
   const conn = useConnection();
   const connected = conn.status === 'connected' ? conn.address : undefined;
   const [lookup, setLookup] = useState<Address | null>(null);
@@ -76,6 +75,7 @@ export function App() {
     <LangContext.Provider value={lang}>
       <Header lang={lang} onLang={setLang} onError={fail} />
       <div className="app">
+        <BookmarkInvite />
         <NetworkGuard />
         <main className="screen">
           {account && track.open ? (
@@ -96,8 +96,11 @@ export function App() {
             <ConnectOrLookup onLookup={go} onConnect={connect} alert={alert} autoFocus={focus} />
           )}
         </main>
+        <NeverAsks />
+        <Glossary />
         <OfficialInfo />
       </div>
+      <Footer links={['verify', 'guide']} />
     </LangContext.Provider>
   );
 }

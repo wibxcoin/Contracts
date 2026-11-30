@@ -6,11 +6,12 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { encodeFunctionData, erc20Abi, UserRejectedRequestError } from 'viem';
 import { foundry, mainnet } from 'viem/chains';
 import { connect } from 'wagmi/actions';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App.tsx';
 import { BUILD } from './build.ts';
 import { fakeRpc, hash, jsonRpcFetch, renderWithWagmi, ser } from './test/rpc.ts';
 import { loadTx, saveTx } from './txStore.ts';
+import { BOOKMARK_KEY } from './components/Trust.tsx';
 
 // `h.connect` replaces openConnect (the real one targets the app's wagmiConfig, not the harness config).
 const h = vi.hoisted(() => ({ connect: null as null | (() => Promise<void>) }));
@@ -38,6 +39,8 @@ vi.mock('./wallet.ts', async (orig) => {
   return { ...m, openConnect: () => (h.connect ? h.connect() : m.openConnect()) };
 });
 
+// A returning visitor by default: the first-visit bookmark invite has its own tests below.
+beforeEach(() => localStorage.setItem(BOOKMARK_KEY, '1'));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -74,16 +77,16 @@ const press = (name: 'PT' | 'EN') => {
   if (b) fireEvent.click(b);
 };
 
-test('App starts in pt-BR: <html lang="pt-BR">, title Migração WiBX, PT pressed', () => {
+test('App starts in pt-BR: <html lang="pt-BR">, title Migração Wibx, PT pressed', () => {
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
-  expect(ser([document.documentElement.lang, document.title, toggle()])).toBe(ser(['pt-BR', 'Migração WiBX', ['Idioma', 'true', 'false']]));
+  expect(ser([document.documentElement.lang, document.title, toggle()])).toBe(ser(['pt-BR', 'Migração Wibx', ['Idioma', 'true', 'false']]));
 });
 
 test('App EN switches <html lang>, the title, Screen 1 copy and the toggle to English', () => {
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   press('EN');
   expect(ser([document.documentElement.lang, document.title, document.querySelector('main h1')?.textContent, toggle()])).toBe(
-    ser(['en', 'WiBX Migration', 'Migrate your WBX', ['Language', 'false', 'true']]),
+    ser(['en', 'Wibx Migration', 'Migrate your WBX', ['Language', 'false', 'true']]),
   );
 });
 
@@ -96,7 +99,7 @@ test('App PT after EN restores pt-BR, and a remount starts in pt-BR again (not p
   cleanup();
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   expect(ser([back, document.documentElement.lang, document.title, document.querySelector('main h1')?.textContent, toggle()])).toBe(
-    ser([['pt-BR', 'Migração WiBX', 'Migre seu WBX'], 'pt-BR', 'Migração WiBX', 'Migre seu WBX', ['Idioma', 'true', 'false']]),
+    ser([['pt-BR', 'Migração Wibx', 'Migre seu WBX'], 'pt-BR', 'Migração Wibx', 'Migre seu WBX', ['Idioma', 'true', 'false']]),
   );
 });
 
@@ -129,7 +132,25 @@ test('App renders the fork banner and the header bar before the 640px .app colum
   const app = document.querySelector('.app');
   const kids = [...(app?.parentElement?.children ?? [])].map((e) => e.tagName + (e.className ? `.${e.className}` : ''));
   const noneInside = document.querySelector('.app .site-header, .app .fork-banner') === null;
-  expect(ser([kids, app?.firstElementChild?.tagName, noneInside])).toBe(ser([['P.fork-banner', 'HEADER.site-header', 'DIV.app'], 'MAIN', true]));
+  expect(ser([kids, app?.firstElementChild?.tagName, noneInside])).toBe(ser([['P.fork-banner', 'P.site-id', 'HEADER.site-header', 'DIV.app', 'FOOTER.site-footer'], 'MAIN', true]));
+});
+
+test('App: on every screen main is followed by never-asks, the glossary and the official addresses, then the footer with its links (C1, G3, H2)', () => {
+  renderWithWagmi(<App />, { state: { root: BUILD.root } });
+  const after = [...document.querySelectorAll('.app > main ~ *')].map((e) => e.tagName + '.' + e.className);
+  const footer = [...document.querySelectorAll('footer a')].map((a) => a.getAttribute('href'));
+  expect(ser([after, footer, !!document.querySelector('footer .disclaimer')])).toBe(ser([['SECTION.never', 'DETAILS.glossary', 'SECTION.official'], ['/verificar/', '/guia/'], true]));
+});
+
+test('App: a first visit opens with the bookmark invite above main; Entendi dismisses it without moving focus (A3)', () => {
+  localStorage.clear();
+  renderWithWagmi(<App />, { state: { root: BUILD.root } });
+  const first = document.querySelector('.app')?.firstElementChild;
+  const name = first?.querySelector('h2')?.textContent;
+  fireEvent.click(screen.getByRole('button', { name: 'Entendi' }));
+  expect(ser([first?.className, name, document.querySelector('.app')?.firstElementChild?.tagName, document.activeElement?.tagName])).toBe(
+    ser(['callout callout-info bookmark', 'Primeira vez aqui? Salve este site nos favoritos.', 'MAIN', 'BODY']),
+  );
 });
 
 test('App connected as MB Cold 1 shows Sua migração for MB', async () => {
@@ -233,7 +254,7 @@ test('App: an approve the wallet lowered to 400 confirms on Screen 3, and Back s
   fireEvent.click(main().queryByRole('button', { name: APPROVE })!);
   await waitFor(() => expect(ser(trackRows())).toBe(ser([['Aprovação', '✓ Confirmada']])));
   fireEvent.click(main().queryByRole('button', { name: 'Voltar ao painel' })!);
-  await waitFor(() => expect(screen.queryByRole('alert')?.querySelector('.alert-title')?.textContent).toBe('Aprovação menor que a quantidade'));
+  await waitFor(() => expect(screen.queryByRole('alert')?.querySelector('.alert-title')?.textContent).toBe('A aprovação ficou menor que a quantidade'));
   expect(ser([screen.queryByRole('alert')?.querySelector('p')?.textContent, main().queryByRole('button', { name: 'Migrar 400 WBX' }) !== null])).toBe(
     ser(['Sua carteira aprovou 400 WBX, menos que os 5.125.489.957,55 WBX pedidos.', true]),
   );

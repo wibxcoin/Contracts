@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && VITE_CHAIN_ID=31337 vite build",
     "build:mainnet": "tsc --noEmit && VITE_CHAIN_ID=1 vite build",
+    "build:soon": "tsc --noEmit && vite build --config vite.soon.config.ts",
     "test": "vitest run --coverage",
     "e2e": "playwright test"
   },
