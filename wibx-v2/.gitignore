@@ -1,0 +1,6 @@
+node_modules/
+.nx/
+coverage/
+dist/
+test-results/
+playwright-report/

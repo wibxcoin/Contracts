@@ -1,0 +1,58 @@
+{
+  "leaves": [
+    {
+      "account": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+      "cap": "351307342815108856233421",
+      "proof": [
+        "0x1593ea3085ed9fc95da90baaebdc8d603259b6f3686b3bd0f2ce105ff2033a79",
+        "0x501bf1b06a901ede6c0c87088d73eb3ce47b852c24e59c6f56540024f90a3999",
+        "0xcda4f5e222cde740a4dd8cd482b7a2dac46bb4cb31483db26324ca1568a95d10"
+      ]
+    },
+    {
+      "account": "0x3F4c7209906fE4e47cD521058dB0a0595FA43fAe",
+      "cap": "26194774000000000000000000",
+      "proof": [
+        "0x6ffd794edfe5b395696e09a6c9c39c9dd793a3f7b74d6bfa80cd3913c751c988",
+        "0x501bf1b06a901ede6c0c87088d73eb3ce47b852c24e59c6f56540024f90a3999",
+        "0xcda4f5e222cde740a4dd8cd482b7a2dac46bb4cb31483db26324ca1568a95d10"
+      ]
+    },
+    {
+      "account": "0x61ed4B62E03798305818607C7160B2AbFF15cFeD",
+      "cap": "23175861387697178533266609",
+      "proof": [
+        "0x8833576e216fdd1777733a83b119fc06c7c297f86183bc7f0b3565adf0b3740d",
+        "0x8023335aa38425828864d2f3e84a490b89c6fcb7a41c3aa90c118d3ef8655343",
+        "0xcda4f5e222cde740a4dd8cd482b7a2dac46bb4cb31483db26324ca1568a95d10"
+      ]
+    },
+    {
+      "account": "0x79aD858cDff50ca6728D2531894001F221e805c7",
+      "cap": "657041084370112000000",
+      "proof": [
+        "0xa8d79d810da47072d70a0351f97e21e6716893be1e0ec70dbef7994eddf98127",
+        "0xaf577d27497bcf4ed75c3936da9fd843020049772b890f17ddd59aa55c5bca5d"
+      ]
+    },
+    {
+      "account": "0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00",
+      "cap": "5125489957554348246791014000",
+      "proof": [
+        "0xd4dca0f3c5cc15ea4da4a9e9a8e13fdb1efddf71db9850a9acaafcb54624a78d",
+        "0xaf577d27497bcf4ed75c3936da9fd843020049772b890f17ddd59aa55c5bca5d"
+      ]
+    },
+    {
+      "account": "0xC1AB0c708aA638aD492D99383217C033f0eeaB95",
+      "cap": "33610691971473705127213292",
+      "proof": [
+        "0x911f3f66af1ffe7c037349f4254c54350f1e60a599c213fc1681e69d570cf17c",
+        "0x8023335aa38425828864d2f3e84a490b89c6fcb7a41c3aa90c118d3ef8655343",
+        "0xcda4f5e222cde740a4dd8cd482b7a2dac46bb4cb31483db26324ca1568a95d10"
+      ]
+    }
+  ],
+  "root": "0xe1a86f6f75055a3bad6191d423239072df9ed81fa6b3ffb257803a96d50501ba",
+  "treeTotal": "5208823249297418609419727322"
+}

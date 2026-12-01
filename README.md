@@ -1,6 +1,24 @@
 <h1 align="center"><img src="assets/wibx-logo-light.png" alt="WiBX" width="250px"></h1>
 
-[![Coverage Status](https://coveralls.io/repos/github/wibxcoin/Contracts/badge.svg?branch=master)](https://coveralls.io/github/wibxcoin/Contracts?branch=master)
+# Wibx 2.0
+
+[![CI](https://github.com/wibxcoin/Contracts/actions/workflows/wibx-v2.yml/badge.svg?branch=feature/wibx-v2)](https://github.com/wibxcoin/Contracts/actions/workflows/wibx-v2.yml)
+[![coverage](https://codecov.io/gh/wibxcoin/Contracts/branch/feature/wibx-v2/graph/badge.svg)](https://codecov.io/gh/wibxcoin/Contracts)
+[![coverage contracts](https://codecov.io/gh/wibxcoin/Contracts/branch/feature/wibx-v2/graph/badge.svg?flag=contracts)](https://codecov.io/gh/wibxcoin/Contracts)
+[![coverage snapshot](https://codecov.io/gh/wibxcoin/Contracts/branch/feature/wibx-v2/graph/badge.svg?flag=snapshot)](https://codecov.io/gh/wibxcoin/Contracts)
+[![coverage web](https://codecov.io/gh/wibxcoin/Contracts/branch/feature/wibx-v2/graph/badge.svg?flag=web)](https://codecov.io/gh/wibxcoin/Contracts)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.38-363636?logo=solidity)](https://soliditylang.org)
+[![Foundry](https://img.shields.io/badge/Foundry-1.9.0-orange)](https://getfoundry.sh)
+[![OpenZeppelin](https://img.shields.io/badge/OpenZeppelin-5.7.0-4E5EE4?logo=openzeppelin)](https://www.openzeppelin.com/contracts)
+[![license](https://img.shields.io/badge/license-MIT-blue)](wibx-v2/README.md#license)
+
+Wibx 2.0 is the hard fork of the WiBX (WBX) token on Ethereum mainnet: a new OpenZeppelin v5 ERC-20 with an anti-fraud blocklist and a hard supply cap of 13.2B. A `Migrator` swaps the old token 1:1 against a snapshot Merkle tree, burning on the old token and minting on the new one in the same transaction. A `ReserveVault` holds the reserved 1.2B.
+
+Code, tests and launch docs live in [wibx-v2/](wibx-v2/); start with [wibx-v2/README.md](wibx-v2/README.md). The Wibx 2.0 contracts declare the SPDX identifier MIT, while the root `LICENSE` (Apache 2.0) is the repository license. The two diverge, and the final Wibx 2.0 license is still to be decided by the repository owner (see [wibx-v2/README.md](wibx-v2/README.md#license)).
+
+# WiBX v1 (legacy)
+
+Everything below is the original v1 (Truffle, solc 0.5.0), kept as is; its original CI (Travis) no longer runs.
 
 **WiBX is an Ethereum and Hyperledger Fabric DAPP.** The first utility token with mass usability in the exchange of products and services. The best in the NFC (Near Field Communication) wich is a mobile proximity payments transfer method model. The most flexible in his assignments.
 

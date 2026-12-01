@@ -1,0 +1,55 @@
+{
+  "$schema": "../../specs/erc7730-v2.schema.json",
+  "context": {
+    "$id": "WiBX Migrator",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 31337,
+          "address": "0x0A56757D3B182900437117fDd8FD92f8235dc8f1"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "WiBX",
+    "contractName": "Migrator",
+    "info": {
+      "url": "https://wibx.io"
+    },
+    "constants": {
+      "legacyWbx": "0xbB97e381F1d1e94ffa2A5844F6875e6146981009"
+    }
+  },
+  "display": {
+    "formats": {
+      "claim(uint256 cap, uint256 amount, bytes32[] proof)": {
+        "intent": "Migrate WBX to v2",
+        "interpolatedIntent": "Burn {amount} of legacy WBX and receive the same amount of WBX v2",
+        "fields": [
+          {
+            "path": "amount",
+            "label": "Amount",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$.metadata.constants.legacyWbx"
+            }
+          },
+          {
+            "path": "cap",
+            "label": "Snapshot balance",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$.metadata.constants.legacyWbx"
+            }
+          },
+          {
+            "path": "proof",
+            "label": "Merkle proof",
+            "visible": "never"
+          }
+        ]
+      }
+    }
+  }
+}

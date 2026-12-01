@@ -1,0 +1,12 @@
+[
+  {
+    "address": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
+    "evidence": "block 26339668 tx 0x2f939e52b265574f7dcfad04b585fa2ef3fa06e620ad35aae6ab11b68fb142bd: received 411849223197556649048007783 wei WBX from 0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
+    "reason": "Recipient of the full stolen amount from the incident wallet (pending MB confirmation, LNCH-04)"
+  },
+  {
+    "address": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
+    "evidence": "block 26325340 tx 0xf8aff8c5de72012adbc240f3c1ce65ca703f4f3a58c779445b543cd94be012cc: received 411849223197556649048007783 wei WBX from 0x5cc7787778B4d20A947dcc53b41f593cFd27d548",
+    "reason": "Mercado Bitcoin incident wallet (PROJECT.md)"
+  }
+]

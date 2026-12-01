@@ -1,0 +1,9 @@
+{
+  "beneficiary": "0xC1AB0c708aA638aD492D99383217C033f0eeaB95",
+  "deployerNonce": 0,
+  "owners": [],
+  "safe": "0x0000000000000000000000000000000000000000",
+  "snapshotBlock": "26438039",
+  "threshold": 2,
+  "vaultSafe": "0x0000000000000000000000000000000000000000"
+}
