@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatAmount, formatExact, parseAmount, shortAddress } from './format.ts';
+import { formatAmount, formatEth, formatExact, parseAmount } from './format.ts';
 import { ser } from './test/rpc.ts';
 
 const WBX = 10n ** 18n;
@@ -59,6 +59,15 @@ test('parseAmount rejects malformed or over-precise input', () => {
   expect(ser(bad.map(parseAmount))).toBe(ser(bad.map(() => null)));
 });
 
-test('shortAddress keeps the first 6 and last 4 characters', () => {
-  expect(shortAddress('0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00')).toBe('0x8CE1…2C00');
+test('formatEth cuts a fee to 6 decimals per locale, never rounding up; dust shows as < 0.000001; zero is 0', () => {
+  const got = [
+    formatEth(1234567890123456n, 'pt-BR'),
+    formatEth(1234567890123456n, 'en'),
+    formatEth(1999999999999999999n, 'en'),
+    formatEth(10n ** 12n, 'pt-BR'),
+    formatEth(10n ** 12n - 1n, 'pt-BR'),
+    formatEth(1n, 'en'),
+    formatEth(0n, 'en'),
+  ];
+  expect(ser(got)).toBe(ser(['0,001234', '0.001234', '1.999999', '0,000001', '< 0,000001', '< 0.000001', '0']));
 });

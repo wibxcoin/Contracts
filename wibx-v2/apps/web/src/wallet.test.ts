@@ -8,13 +8,14 @@ const m = vi.hoisted(() => ({
   createAppKit: vi.fn(),
   adapter: vi.fn(),
   open: vi.fn(async (_o?: unknown) => {}),
+  theme: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
 }));
 vi.mock('@reown/appkit/react-core', () => ({
   createAppKit: (o: unknown) => {
     m.createAppKit(o);
-    return { open: m.open };
+    return { open: m.open, setThemeMode: m.theme };
   },
 }));
 vi.mock('@reown/appkit-adapter-wagmi', () => ({
@@ -33,7 +34,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const FONT = '"Red Hat Display", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 test('wallet.ts without a projectId has exactly one injected connector and never builds AppKit', () => {
   expect(ser([wagmiConfig.connectors.map((c) => c.type), m.createAppKit.mock.calls.length, m.adapter.mock.calls.length])).toBe(ser([['injected'], 0, 0]));
@@ -102,7 +103,7 @@ test('wallet.ts with a projectId builds the hardened AppKit modal and uses its w
       'light',
       { email: false, socials: false, swaps: false, onramp: false, analytics: false },
       false,
-      '#1D4ED8',
+      '#007a35',
       '2px',
       true,
       true,
@@ -126,14 +127,16 @@ test('the real WagmiAdapter builds a chain-1-only wagmi config with our RPC firs
   );
 });
 
-test('with a projectId openConnect opens the modal and openAccount opens the Account view', async () => {
+test('with a projectId openConnect opens the modal and openAccount opens the Account view, each in the page theme', async () => {
   vi.resetModules();
   vi.doMock('./build.ts', async (orig) => {
     const b = await orig<typeof import('./build.ts')>();
     return { ...b, BUILD: { ...b.BUILD, chainId: 1, projectId: 'test-project', rpcUrl: 'https://rpc.example' }, chain: mainnet };
   });
   const w = await import('./wallet.ts');
+  document.documentElement.dataset.theme = 'dark';
   await w.openConnect();
+  document.documentElement.dataset.theme = 'light';
   await w.openAccount();
-  expect(ser([m.open.mock.calls, m.connect.mock.calls.length, m.disconnect.mock.calls.length])).toBe(ser([[[], [{ view: 'Account' }]], 0, 0]));
+  expect(ser([m.open.mock.calls, m.theme.mock.calls, m.connect.mock.calls.length, m.disconnect.mock.calls.length])).toBe(ser([[[], [{ view: 'Account' }]], [['dark'], ['light']], 0, 0]));
 });

@@ -57,13 +57,19 @@ const panel = (over: Partial<Parameters<typeof ClaimPanel>[0]> = {}, state: Chai
 };
 const buttonsInOrder = () => [...document.querySelectorAll('button')].map((b) => [b.textContent, b.className]);
 const texts = (sel: string) => [...document.querySelectorAll(sel)].map((e) => e.textContent);
+// The eligibility list only (the wallet preview has its own <dl>).
+const listTexts = (cell: 'dt' | 'dd') => texts(`section.card > dl > ${cell}`);
 const done = (result: Partial<Extract<EligibilityState, { state: 'done' }>['result']>): EligibilityState => ({
   state: 'done',
   result: { kind: 'ok', remaining: 100n * WBX, claimable: 0n, shortfall: false, cap: 100n * WBX, claimed: 0n, oldBalance: 100n * WBX, allowance: 0n, newBalance: 0n, ...result },
   leaf: { cap: 100n * WBX, proof: [] },
   refetch: () => {},
 });
-const alertText = () => screen.queryByRole('alert')?.textContent ?? null;
+// Title + body of the alert (its disclosure, link and buttons are asserted on their own).
+const alertText = () => {
+  const a = screen.queryByRole('alert');
+  return a ? `${a.querySelector('.alert-title')?.textContent}${a.querySelector(':scope > p')?.textContent}` : null;
+};
 
 test('ClaimPanel read-only shows MB Cold 1 cap, claimed, old balance and claimable from the shard and the chain', async () => {
   panel();
@@ -124,7 +130,7 @@ test('ClaimPanel shardFailed and rpcFailed alerts retry through Tentar de novo',
 
 test('ClaimPanel notEligible shows the alert with block N and date, and no list or textbox', async () => {
   renderWithWagmi(<ClaimPanel account={NON_HOLDER} readOnly />, { state: MB_STATE, files: { '/proofs/f3.json': shard('f3') } });
-  await waitFor(() => expect(alertText()).toContain('no bloco 26438039 (2 de novembro de 2025).'));
+  await waitFor(() => expect(alertText()).toContain('no bloco 26438039 (2 de novembro de 2025), o momento'));
   expect(ser([alertText()?.startsWith('Endereço fora do snapshot'), document.querySelectorAll('dl').length, screen.queryAllByRole('textbox').length])).toBe(
     ser([true, 0, 0]),
   );
@@ -146,10 +152,10 @@ test('ClaimPanel blocked, rootMismatch, alreadyClaimed and noOldBalance show the
   });
   expect(ser(got)).toBe(
     ser([
-      ['Este endereço não pode migrarA migração não está disponível para este endereço. Se acha que é um engano, fale com a WiBX pelos canais oficiais.', '0 WBX', null],
-      ['Dados do snapshot não conferemA prova deste endereço não confere com a raiz do contrato Migrator. Por segurança, o envio está bloqueado. Não use outro site; aguarde avisos nos canais oficiais da WiBX.', '0 WBX', null],
+      ['Este endereço não pode migrarA migração não está disponível para este endereço. Se acha que é um engano, fale com a WibxCo pelos canais oficiais.', '0 WBX', null],
+      ['Dados do snapshot não conferemA prova deste endereço não confere com o registro gravado no contrato Migrator. Por segurança, o envio está bloqueado. Não use outro site; aguarde avisos nos canais oficiais da WibxCo.', '0 WBX', null],
       ['Migração já feitaEste endereço já migrou todo o teto do snapshot (100 WBX). Não há mais nada a migrar.', '0 WBX', null],
-      ['Sem WBX antigo nesta carteiraSeu teto ainda tem 60 WBX, mas esta carteira não tem WBX antigo agora. Volte a ter WBX antigo nesta carteira para migrar.', '0 WBX', null],
+      ['Sem WBX antigo nesta carteiraEste endereço ainda pode migrar 60 WBX, mas a carteira não tem WBX antigo agora. Para migrar, o WBX antigo precisa estar nesta carteira.', '0 WBX', null],
     ]),
   );
 });
@@ -174,7 +180,7 @@ test('ClaimPanel focuses its heading only with autoFocus', () => {
 test('ClaimPanel connected shows Sua migração and a 5th row Saldo de WBX novo for MB Cold 1', async () => {
   panel({ readOnly: false });
   await waitFor(() => expect(screen.queryByText('Saldo de WBX novo')).not.toBeNull());
-  expect(ser([screen.queryByRole('heading', { level: 1 })?.textContent, texts('dt'), texts('dd')])).toBe(
+  expect(ser([screen.queryByRole('heading', { level: 1 })?.textContent, listTexts('dt'), listTexts('dd')])).toBe(
     ser([
       'Sua migração',
       ['Teto no snapshot (bloco 26438039)', 'Já migrado', 'Saldo de WBX antigo hoje', 'Migrável agora', 'Saldo de WBX novo'],
@@ -243,6 +249,8 @@ const connectedPanel = (state: ChainState = mbState(), chains: readonly [Chain, 
   renderWithWagmi(<ClaimPanel account={MB} readOnly={false} />, { state, files: { '/proofs/8c.json': shard('8c') }, connected: MB, chains });
 const box = () => screen.queryByRole('textbox', { name: 'Quantidade a migrar' }) as HTMLInputElement | null;
 const primary = () => document.querySelector('button.btn-primary') as HTMLButtonElement | null;
+// Ticks every soft-gate box on screen ("Vou conferir" x3, "Entendi").
+const tick = () => (screen.queryAllByRole('checkbox') as HTMLInputElement[]).filter((b) => !b.checked).forEach((b) => fireEvent.click(b));
 const type = (v: string) => fireEvent.change(box()!, { target: { value: v } });
 const fieldError = () => {
   const e = document.querySelector('.field-error');
@@ -260,13 +268,15 @@ test('ClaimPanel connected MB defaults the amount field to the full-precision cl
 
 test('ClaimPanel connected MB on the approve step: primary Aprovar, the step list with the exact-approve note, no summary', async () => {
   connectedPanel();
+  await waitFor(() => expect(primary()).not.toBeNull());
+  tick();
   await waitFor(() => expect(primary()?.disabled).toBe(false));
   expect(ser([primary()?.textContent, texts('.steps li'), texts('.steps li.is-current'), texts('.steps + .note'), document.querySelector('.summary')])).toBe(
     ser([
       `Aprovar ${SHOWN} WBX`,
       [`Aprovar: autoriza o Migrator a queimar exatamente ${EXACT} WBX antigo`, 'Migrar: queima o WBX antigo e envia o WBX novo'],
       [`Aprovar: autoriza o Migrator a queimar exatamente ${EXACT} WBX antigo`],
-      ['A aprovação é do valor exato, nunca ilimitada. Aprove somente o Migrator 0x0A56…c8f1.'],
+      ['A aprovação é da quantidade exata, nunca ilimitada.'],
       null,
     ]),
   );
@@ -283,6 +293,7 @@ test('ClaimPanel amount field: 1500,25 relabels the primary; 0, too much and a m
   h.state = okState();
   h.claim = mockClaim();
   panel({ readOnly: false });
+  tick();
   type('1500,25');
   const relabel = [primary()?.textContent, primary()?.disabled, ser(h.params?.amount), fieldError()];
   type('0');
@@ -339,13 +350,24 @@ test('ClaimPanel with a proof that does not match the on-chain root renders no a
   expect(ser([box(), primary(), screen.queryAllByRole('button').length])).toBe(ser([null, null, 0]));
 });
 
-test('ClaimPanel with allowance >= amount shows Aprovação suficiente, Migrar and the irreversible summary right above it', async () => {
+test('ClaimPanel with allowance >= amount shows Aprovação suficiente, Migrar and the irreversible summary and its Entendi box right above it', async () => {
   connectedPanel(mbState({ allowance: { [mb]: CAP } }));
   await waitFor(() => expect(primary()?.textContent).toBe(`Migrar ${SHOWN} WBX`));
   const summary = document.querySelector('.summary');
-  expect(ser([screen.queryByText(`Aprovação suficiente para ${SHOWN} WBX`) !== null, texts('.steps li.is-done').length, texts('.steps li.is-current'), summary?.textContent, primary()?.previousElementSibling === summary])).toBe(
-    ser([true, 1, ['Migrar: queima o WBX antigo e envia o WBX novo'], `Ao migrar, ${EXACT} WBX antigo serão queimados e ${EXACT} WBX novo serão enviados para 0x8CE1…2C00. Isso não pode ser desfeito.`, true]),
+  expect(ser([screen.queryByText(`Aprovação suficiente para ${SHOWN} WBX`) !== null, texts('.steps li.is-done').length, texts('.steps li.is-current'), summary?.textContent, primary()?.previousElementSibling?.previousElementSibling === summary])).toBe(
+    ser([true, 1, ['Migrar: queima o WBX antigo e envia o WBX novo'], `Ao migrar, ${EXACT} WBX antigo serão queimados e ${EXACT} WBX novo serão enviados para ${MB}. Isso não pode ser desfeito.`, true]),
   );
+});
+
+test('ClaimPanel back from an approve of part of the cap starts at that amount and goes straight to Migrar', async () => {
+  renderWithWagmi(<ClaimPanel account={MB} readOnly={false} approved={1000n * WBX} />, {
+    state: mbState({ allowance: { [mb]: 1000n * WBX } }),
+    files: { '/proofs/8c.json': shard('8c') },
+    connected: MB,
+    chains: [foundry],
+  });
+  await waitFor(() => expect(primary()?.textContent).toBe('Migrar 1.000 WBX'));
+  expect(box()?.value).toBe('1000');
 });
 
 test('ClaimPanel atomic mode: one current step, Aprovar e migrar with the irreversible summary right above it, the exact-approve note kept', () => {
@@ -354,15 +376,16 @@ test('ClaimPanel atomic mode: one current step, Aprovar e migrar with the irreve
   h.claim = mockClaim({ mode: 'atomic', send });
   panel({ readOnly: false });
   const summary = document.querySelector('.summary');
+  tick();
   fireEvent.click(primary()!);
-  expect(ser([texts('.steps li'), texts('.steps li.is-current'), primary()?.textContent, summary?.textContent, primary()?.previousElementSibling === summary, texts('.steps + .note'), send.mock.calls.length])).toBe(
+  expect(ser([texts('.steps li'), texts('.steps li.is-current'), primary()?.textContent, summary?.textContent, primary()?.previousElementSibling?.previousElementSibling === summary, texts('.steps + .note'), send.mock.calls.length])).toBe(
     ser([
       ['Sua carteira faz os dois passos em uma única confirmação.'],
       ['Sua carteira faz os dois passos em uma única confirmação.'],
       `Aprovar e migrar ${SHOWN} WBX`,
-      `Ao migrar, ${EXACT} WBX antigo serão queimados e ${EXACT} WBX novo serão enviados para 0x8CE1…2C00. Isso não pode ser desfeito.`,
+      `Ao migrar, ${EXACT} WBX antigo serão queimados e ${EXACT} WBX novo serão enviados para ${MB}. Isso não pode ser desfeito.`,
       true,
-      ['A aprovação é do valor exato, nunca ilimitada. Aprove somente o Migrator 0x0A56…c8f1.'],
+      ['A aprovação é da quantidade exata, nunca ilimitada.'],
       1,
     ]),
   );
@@ -378,7 +401,7 @@ test('ClaimPanel allowanceLow offers Migrar {allowance} WBX (sets the amount) an
   fireEvent.click(screen.queryByRole('button', { name: 'Migrar 400 WBX' })!);
   fireEvent.click(screen.queryByRole('button', { name: 'Aprovar de novo' })!);
   expect(ser([title, body, box()?.value, send.mock.calls.length])).toBe(
-    ser(['Aprovação menor que a quantidade', `Sua carteira aprovou 400 WBX, menos que os ${SHOWN} WBX pedidos.`, '400', 1]),
+    ser(['A aprovação ficou menor que a quantidade', `Sua carteira aprovou 400 WBX, menos que os ${SHOWN} WBX pedidos.`, '400', 1]),
   );
 });
 
@@ -388,14 +411,14 @@ test('ClaimPanel shows rejected and simulationFailed (with the error name) as al
     h.claim = mockClaim({ error: error as Claim['error'] });
     panel({ readOnly: false });
     const h1 = screen.queryByRole('heading', { level: 1 });
-    const r = [h1?.nextElementSibling?.getAttribute('role') === 'alert' ? h1.nextElementSibling.textContent : null, fieldError()[0]];
+    const r = [h1?.nextElementSibling?.getAttribute('role') === 'alert' ? alertText() : null, fieldError()[0]];
     cleanup();
     return r;
   });
   expect(ser(got)).toBe(
     ser([
       ['Você cancelou na carteiraNada foi enviado. Clique no botão de novo quando quiser continuar.', null],
-      ['A transação seria recusadaO contrato recusaria esta transação (ERC20ExceededCap). Nada foi enviado e nenhuma taxa foi cobrada.', null],
+      ['A transação seria recusadaAntes de enviar, o site testa a transação, e o teste mostrou que o contrato recusaria o pedido (ERC20ExceededCap). Nada foi enviado e nenhuma taxa foi cobrada.', null],
       [null, `O máximo migrável agora é ${SHOWN} WBX.`],
     ]),
   );
@@ -404,10 +427,15 @@ test('ClaimPanel shows rejected and simulationFailed (with the error name) as al
 test('ClaimPanel connected MB approves exactly, then migrates, and ends on Migração já feita', async () => {
   const s = mbState();
   connectedPanel(s);
+  await waitFor(() => expect(primary()).not.toBeNull());
+  tick();
   await waitFor(() => expect(primary()?.disabled).toBe(false));
   fireEvent.click(primary()!);
   await waitFor(() => expect(screen.queryByText(`Aprovação suficiente para ${SHOWN} WBX`)).not.toBeNull());
-  await waitFor(() => expect(ser([primary()?.textContent, primary()?.disabled])).toBe(ser([`Migrar ${SHOWN} WBX`, false])));
+  await waitFor(() => expect(primary()?.textContent).toBe(`Migrar ${SHOWN} WBX`));
+  expect(primary()?.disabled).toBe(true);
+  tick();
+  await waitFor(() => expect(primary()?.disabled).toBe(false));
   fireEvent.click(primary()!);
   await waitFor(() => expect(alertText()?.startsWith('Migração já feita')).toBe(true));
   expect(ser([s.sent![0]?.data, s.claimed?.[mb], s.wbx?.[mb], s.allowance?.[mb], primary()])).toBe(
@@ -422,6 +450,8 @@ test('ClaimPanel stamps each sent entry with base = the on-chain claimed at send
     files: { '/proofs/8c.json': shard('8c') },
     connected: MB,
   });
+  await waitFor(() => expect(primary()).not.toBeNull());
+  tick();
   await waitFor(() => expect(primary()?.disabled).toBe(false));
   fireEvent.click(primary()!);
   await waitFor(() => expect(onSent.mock.calls.length).toBe(1));
@@ -535,7 +565,7 @@ test('ClaimPanel notEligible with the snapshot date still pending has no empty (
   panel();
   const all = screen.queryAllByRole('alert');
   expect(ser([all.length, all[0]?.querySelector('p')?.textContent])).toBe(
-    ser([1, 'Este endereço não tinha WBX antigo no bloco 26438039. Só endereços com saldo nesse bloco podem migrar.']),
+    ser([1, 'Este endereço não tinha WBX antigo no bloco 26438039, o momento em que os saldos foram registrados. Só quem tinha saldo nesse momento pode migrar.']),
   );
 });
 
@@ -552,4 +582,155 @@ test('ClaimPanel screen heading is level 1 with the screen-heading class and tak
   panel({ autoFocus: true });
   const h1 = screen.queryByRole('heading', { level: 1 });
   expect(ser([h1?.className, document.activeElement === h1, screen.queryByRole('heading', { level: 2, name: 'Consulta de endereço' }) === null])).toBe(ser(['screen-heading', true, true]));
+});
+
+test('ClaimPanel connected shows what the wallet will show for the current request right before the summary and the primary; never in read-only', () => {
+  h.state = okState();
+  const got = (
+    [
+      [{ step: 'approve' }, 'Aprovação. Pode aparecer como "Approve", "Spending cap" ou "Permitir".'],
+      [{ step: 'claim', approveDone: true }, 'Interação com contrato (migração). Pode aparecer como "Claim" ou "Contract interaction".'],
+      [{ mode: 'atomic' }, 'Um único pedido com os dois passos juntos: a aprovação e a migração.'],
+    ] as [Partial<Claim>, string][]
+  ).map(([over, type]) => {
+    h.claim = mockClaim(over);
+    panel({ readOnly: false });
+    const preview = screen.queryByRole('region', { name: 'O que você vai ver na sua carteira' });
+    const send = preview?.nextElementSibling;
+    const order = [...(send?.querySelectorAll('.summary, input, .btn-primary') ?? [])].map((x) => x.className || x.tagName);
+    const r = [
+      preview?.querySelector('dd')?.textContent === type,
+      preview?.textContent?.includes(BUILD.migrator),
+      order.join(),
+    ];
+    cleanup();
+    return r;
+  });
+  h.claim = mockClaim();
+  panel();
+  expect(ser([got, screen.queryByRole('region', { name: 'O que você vai ver na sua carteira' })])).toBe(ser([
+      [
+        [true, true, 'btn btn-primary btn-send'],
+        [true, true, 'summary,INPUT,btn btn-primary btn-send'],
+        [true, true, 'summary,INPUT,btn btn-primary btn-send'],
+      ],
+      null,
+    ]));
+});
+
+// ---- soft gates and the journey around the panel ----
+
+const gateText = () => document.getElementById(primary()?.getAttribute('aria-describedby') ?? '-')?.textContent;
+const now = () => document.querySelector('.rail [aria-current="step"] .rail-title')?.textContent;
+
+test('ClaimPanel approve unlocks only with the three Vou conferir boxes; unticking one locks it again', () => {
+  h.state = okState();
+  h.claim = mockClaim();
+  panel({ readOnly: false });
+  const start = [primary()?.disabled, gateText()];
+  tick();
+  const all = [primary()?.disabled, gateText()];
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Vou conferir: Quantidade' }));
+  expect(ser([start, all, primary()?.disabled, gateText(), screen.queryByText('Antes de clicar: neste passo nada sai da sua carteira') !== null])).toBe(
+    ser([
+      [true, 'Marque os 3 itens que você vai conferir na tela da carteira. Faltam 3.'],
+      [false, 'Tudo conferido. Ao clicar, a carteira abre o pedido para você confirmar.'],
+      true,
+      'Marque os 3 itens que você vai conferir na tela da carteira. Faltam 1.',
+      true,
+    ]),
+  );
+});
+
+test('ClaimPanel migrate unlocks only with Entendi, ticked for the exact amount: a new amount locks it again', () => {
+  h.state = okState();
+  h.claim = mockClaim({ step: 'claim', approveDone: true });
+  panel({ readOnly: false });
+  const box = screen.getByRole('checkbox', { name: 'Entendi: depois de confirmar, não existe volta para o WBX antigo.' });
+  const start = [primary()?.disabled, gateText()];
+  fireEvent.click(box);
+  const on = primary()?.disabled;
+  fireEvent.click(box);
+  const off = primary()?.disabled;
+  fireEvent.click(box);
+  type('1000');
+  expect(ser([start, on, off, primary()?.disabled, texts('.balances .amount-display'), screen.queryByText('Quer parar aqui?') !== null])).toBe(
+    ser([[true, ''], false, true, true, ['5.125.489.957,55 → 5.125.488.957,55', '0 → 1.000'], true]),
+  );
+  type('x');
+  expect(document.querySelector('.balances')).toBeNull();
+});
+
+test('ClaimPanel atomic needs the three boxes and Entendi', () => {
+  h.state = okState();
+  h.claim = mockClaim({ mode: 'atomic' });
+  panel({ readOnly: false });
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Entendi/ }));
+  const onlyAck = primary()?.disabled;
+  tick();
+  expect(ser([onlyAck, primary()?.disabled, screen.queryByText('Quer parar aqui?')])).toBe(ser([true, false, null]));
+});
+
+test('ClaimPanel explains what to do while the wallet is open, per request', () => {
+  h.state = okState();
+  const got = (['approve', 'claim'] as const).map((step) => {
+    h.claim = mockClaim({ step, approveDone: step === 'claim', phase: 'signing' });
+    panel({ readOnly: false });
+    const r = gateText();
+    cleanup();
+    return r;
+  });
+  expect(ser(got)).toBe(
+    ser([
+      'A janela da carteira abriu? Compare com os itens acima e confirme lá. Não feche esta página: ela acompanha a confirmação sozinha.',
+      'Confira "Interacting with" na carteira e confirme. Esta página acompanha a transação sozinha; não precisa recarregar.',
+    ]),
+  );
+});
+
+test('ClaimPanel marks the journey stage and the line above the heading for each state', () => {
+  const cases: [EligibilityState, Claim, boolean][] = [
+    [okState(), mockClaim(), false],
+    [okState(), mockClaim({ step: 'claim', approveDone: true }), false],
+    [okState(), mockClaim({ mode: 'atomic' }), false],
+    [done({ kind: 'alreadyClaimed' }), mockClaim(), false],
+    [done({ kind: 'blocked' }), mockClaim(), false],
+    [done({}), mockClaim(), true],
+  ];
+  const got = cases.map(([state, claim, readOnly]) => {
+    h.state = state;
+    h.claim = claim;
+    panel({ readOnly });
+    const r = [now(), document.querySelector('.stage-tag')?.textContent, !!document.querySelector('.flow-side .never')];
+    cleanup();
+    return r;
+  });
+  expect(ser(got)).toBe(
+    ser([
+      ['Aprovar', 'Etapa 4 · Passo 1 de 2Pede confirmação', true],
+      ['Migrar', 'Etapa 5 · Passo 2 de 2Não pode ser desfeito', true],
+      ['Aprovar', 'Etapa 4 · AprovarNão pode ser desfeito', true],
+      ['Pronto', 'Etapa 6 · Pronto', true],
+      ['Conectar', 'Etapa 3 · ConectarSó leitura', true],
+      ['Consultar', 'Etapa 2 · ConsultarNada é assinado', false],
+    ]),
+  );
+});
+
+test('ClaimPanel: the preview tabs change the wallet shown and report it; the rail opens the rehearsal at the current request', () => {
+  h.state = okState();
+  const onWallet = vi.fn();
+  const onRehearse = vi.fn();
+  h.claim = mockClaim();
+  panel({ readOnly: false, onWallet, onRehearse });
+  fireEvent.click(screen.getByRole('button', { name: 'Ledger' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Flex / Stax' }));
+  const src = document.querySelector('.shot img')?.getAttribute('src');
+  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
+  cleanup();
+  h.claim = mockClaim({ step: 'claim', approveDone: true });
+  panel({ readOnly: false, onRehearse });
+  fireEvent.click(screen.getByRole('button', { name: 'Trezor' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
+  expect(ser([src, onWallet.mock.calls, onRehearse.mock.calls])).toBe(ser(['/guia/img/ledger-flex/04-approve.png', [['ledger-nano'], ['ledger-flex']], [['approve'], ['claim']]]));
 });

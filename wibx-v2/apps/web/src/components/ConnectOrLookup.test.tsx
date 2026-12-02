@@ -22,30 +22,30 @@ const setup = (autoFocus?: boolean, alert?: Parameters<typeof ConnectOrLookup>[0
   return { onLookup, onConnect, input, submit };
 };
 
-test('ConnectOrLookup renders the empty state and the labelled lookup form', () => {
+test('ConnectOrLookup renders the heading, the stage and the labelled lookup form', () => {
   const { input } = setup();
   const button = screen.queryByRole('button', { name: 'Consultar endereço' });
   const got = [
-    screen.queryByRole('heading', { level: 1, name: 'Migre seu WBX' }) !== null,
-    screen.queryByText('Conecte a carteira que tinha WBX antigo no bloco 26438039 para ver quanto pode migrar. O WBX novo vale 1 para 1.') !== null,
-    screen.queryByRole('heading', { level: 2, name: 'Só quer consultar?' }) !== null,
+    screen.queryByRole('heading', { level: 1, name: 'Consulte quanto você pode migrar' }) !== null,
+    document.querySelector('.stage-tag')?.textContent,
+    document.querySelector('.rail [aria-current="step"] .rail-title')?.textContent,
     input?.placeholder,
     input?.getAttribute('type'),
     input?.getAttribute('autocomplete'),
     input?.getAttribute('spellcheck'),
-    screen.queryByText('Consulta sem conectar a carteira. Nada é assinado.')?.className,
+    screen.queryByText('Cole o endereço público da sua carteira para ver quanto pode migrar. Nada é assinado e nada sai da sua carteira.') !== null,
     button?.className,
     button?.getAttribute('type'),
     input?.form !== null && input?.form === button?.closest('form'),
   ];
-  expect(ser(got)).toBe(ser([true, true, true, '0x…', 'text', 'off', 'false', 'hint', 'btn btn-secondary', 'submit', true]));
+  expect(ser(got)).toBe(ser([true, 'Etapa 2 · ConsultarNada é assinado', 'Consultar', '0x…', 'text', 'off', 'false', true, 'btn btn-primary', 'submit', true]));
 });
 
 test('ConnectOrLookup rejects 0x123 with lookup.invalid linked by aria-describedby and does not call onLookup', () => {
   const { onLookup, input, submit } = setup();
   submit('0x123');
   const err = screen.queryByText(INVALID);
-  const hint = screen.queryByText('Consulta sem conectar a carteira. Nada é assinado.');
+  const hint = screen.queryByText('Cole o endereço público da sua carteira para ver quanto pode migrar. Nada é assinado e nada sai da sua carteira.');
   const ids = (input?.getAttribute('aria-describedby') ?? '').split(' ');
   expect(ser([err?.className, input?.getAttribute('aria-invalid'), ids.includes(hint?.id ?? '-'), ids.includes(err?.id ?? '-'), onLookup.mock.calls.length])).toBe(
     ser(['field-error', 'true', true, true, 0]),
@@ -77,7 +77,7 @@ test('ConnectOrLookup focuses its h1 only with autoFocus', () => {
   const before = document.activeElement?.tagName;
   cleanup();
   setup(true);
-  expect(ser([before, document.activeElement?.tagName, document.activeElement?.textContent])).toBe(ser(['BODY', 'H1', 'Migre seu WBX']));
+  expect(ser([before, document.activeElement?.tagName, document.activeElement?.textContent])).toBe(ser(['BODY', 'H1', 'Consulte quanto você pode migrar']));
 });
 
 test('ConnectOrLookup does not move focus when autoFocus turns true after mount (no screen change)', () => {
@@ -88,13 +88,28 @@ test('ConnectOrLookup does not move focus when autoFocus turns true after mount 
   expect(ser([document.activeElement?.tagName])).toBe(ser(['BODY']));
 });
 
-test('ConnectOrLookup has a primary Conectar carteira before the divider that calls onConnect', () => {
+test('ConnectOrLookup puts the next step, a secondary Conectar carteira that calls onConnect, after the lookup', () => {
   const { onConnect } = setup();
   const b = screen.queryByRole('button', { name: 'Conectar carteira' });
-  const hr = document.querySelector('hr.divider');
-  const beforeDivider = !!b && !!hr && !!(b.compareDocumentPosition(hr) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const submit = screen.queryByRole('button', { name: 'Consultar endereço' });
+  const next = screen.queryByRole('heading', { level: 2, name: 'Próximo: conectar a carteira' });
+  const after = (a: Element | null, x: Element | null) => !!a && !!x && !!(a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (b) fireEvent.click(b);
-  expect(ser([b?.className, b?.getAttribute('type'), beforeDivider, onConnect.mock.calls.length])).toBe(ser(['btn btn-primary', 'button', true, 1]));
+  expect(ser([b?.className, b?.getAttribute('type'), after(submit, next), after(next, b), onConnect.mock.calls.length])).toBe(ser(['btn btn-secondary', 'button', true, true, 1]));
+});
+
+test('ConnectOrLookup with a wallet already connected offers Voltar ao painel instead of a connect', () => {
+  const onPanel = vi.fn();
+  render(<ConnectOrLookup onLookup={vi.fn()} onConnect={vi.fn()} onPanel={onPanel} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar ao painel' }));
+  expect(ser([onPanel.mock.calls.length, screen.queryByRole('button', { name: 'Conectar carteira' })])).toBe(ser([1, null]));
+});
+
+test('ConnectOrLookup ends with the phone tip naming the official address', () => {
+  setup();
+  const tip = screen.queryByText('Para abrir pelo celular, digite o endereço migracao.wibx.io no navegador da sua carteira. Não clique em links recebidos.');
+  const connect = screen.queryByRole('button', { name: 'Conectar carteira' });
+  expect(!!tip && !!connect && !!(connect.compareDocumentPosition(tip) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 });
 
 test('ConnectOrLookup renders the alert prop directly under the h1', () => {
@@ -105,10 +120,15 @@ test('ConnectOrLookup renders the alert prop directly under the h1', () => {
   );
 });
 
-test('ConnectOrLookup sits in a section.card holding the h1, the alert right under it and the level-2 lookup form', () => {
-  setup(false, { k: 'rejected' });
-  const h1 = screen.queryByRole('heading', { level: 1, name: 'Migre seu WBX' });
-  const card = h1?.parentElement;
-  const form = screen.queryByRole('heading', { level: 2, name: 'Só quer consultar?' });
-  expect(ser([card?.tagName, card?.className, h1?.nextElementSibling?.getAttribute('role'), !!form && !!card?.contains(form)])).toBe(ser(['SECTION', 'card', 'alert', true]));
+test('ConnectOrLookup opens the rehearsal from its link, before the connect button; no link without one', () => {
+  const name = /Primeira vez\? Veja o passo a passo/;
+  setup();
+  const none = screen.queryByRole('button', { name });
+  cleanup();
+  const onRehearse = vi.fn();
+  render(<ConnectOrLookup onLookup={() => {}} onConnect={() => {}} onRehearse={onRehearse} />);
+  const link = screen.getByRole('button', { name });
+  fireEvent.click(link);
+  const before = !!(link.compareDocumentPosition(screen.getByRole('button', { name: 'Conectar carteira' })) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(ser([none, onRehearse.mock.calls.length, before])).toBe(ser([null, 1, true]));
 });

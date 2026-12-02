@@ -64,6 +64,8 @@ export type ChainState = {
   threshold?: Record<string, bigint>; // Safe getThreshold() per account; any other account reverts it (not a Safe)
   migratorOld?: Address; // Migrator.OLD() (default BUILD.oldToken)
   migratorWbx?: Address; // Migrator.WBX() (default BUILD.wbx)
+  gas?: bigint; // eth_estimateGas answer (appended to `calls` as estimateGas:<fn>); unset = unsupported, not recorded
+  baseFee?: bigint; // latest block baseFeePerGas (default 1)
 };
 
 export type RpcLog = { address: Address; topics: Hex[]; data: Hex; blockHash: Hex; blockNumber: Hex; transactionHash: Hex; transactionIndex: Hex; logIndex: Hex; removed: false };
@@ -111,16 +113,26 @@ export function fakeRpc(state: ChainState): Rpc {
       case 'eth_getBlockByNumber':
         if (state.blockTimestamp === undefined) throw rpcError(-32000, 'injected block failure');
         return {
-          number: params[0],
+          number: String(params[0]).startsWith('0x') ? params[0] : '0x1', // a tag (latest) reads block 1
           hash: hash(1),
           parentHash: hash(0),
           timestamp: `0x${state.blockTimestamp.toString(16)}`,
           gasLimit: '0x1c9c380',
           gasUsed: '0x0',
-          baseFeePerGas: '0x1',
+          baseFeePerGas: `0x${(state.baseFee ?? 1n).toString(16)}`,
           transactions: [],
           uncles: [],
         };
+      case 'eth_estimateGas': {
+        // Unset: answered exactly like any unsupported method (as before this case existed), and not recorded.
+        if (state.gas === undefined) throw rpcError(-32601, `fakeRpc: unsupported method ${method}`);
+        const { to, data } = params[0] as { to: string; data: Hex };
+        const t = to.toLowerCase();
+        state.calls?.push({ to: t, functionName: `estimateGas:${decodeFunctionData({ abi: abiFor(t), data }).functionName}`, data });
+        return `0x${state.gas.toString(16)}`;
+      }
+      case 'eth_maxPriorityFeePerGas':
+        return '0x3b9aca00'; // 1 gwei
       case 'eth_getCode': {
         const a = String(params[0]).toLowerCase();
         state.calls?.push({ to: a, functionName: 'eth_getCode', data: '0x' });

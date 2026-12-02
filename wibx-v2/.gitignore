@@ -2,5 +2,6 @@ node_modules/
 .nx/
 coverage/
 dist/
+dist-soon/
 test-results/
 playwright-report/

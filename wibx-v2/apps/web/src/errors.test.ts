@@ -1,18 +1,22 @@
 import {
   BaseError,
   CallExecutionError,
+  ChainDisconnectedError,
   ContractFunctionExecutionError,
   ContractFunctionRevertedError,
   encodeErrorResult,
   HttpRequestError,
   InsufficientFundsError,
+  ProviderDisconnectedError,
   RpcRequestError,
   TimeoutError,
+  UnauthorizedProviderError,
   UserRejectedRequestError,
   WaitForCallsStatusTimeoutError,
   WaitForTransactionReceiptTimeoutError,
 } from 'viem';
 import { expect, test } from 'vitest';
+import { ProviderNotFoundError } from 'wagmi';
 import { migratorAbi } from './abi.ts';
 import { alertOf, errorKey, receiptErrorKey } from './errors.ts';
 import { ser } from './test/rpc.ts';
@@ -29,6 +33,9 @@ test('errorKey maps every wallet, contract and transport error to one UI key', (
   const cases: [string, unknown][] = [
     ['rejected', wrap(new UserRejectedRequestError(new Error('User rejected the request.')))],
     ['noGas', new InsufficientFundsError()],
+    ['unauthorized 4100', wrap(new UnauthorizedProviderError(new Error('The requested account and/or method has not been authorized by the user.')))],
+    ['disconnected 4900', new ProviderDisconnectedError(new Error('Disconnected'))],
+    ['chain disconnected 4901', new ChainDisconnectedError(new Error('Chain disconnected'))],
     ['blocked', custom('AccountBlocked', [MB])],
     ['rootMismatch', custom('InvalidProof')],
     ['alreadyClaimed', custom('ExceedsCap', [100n, 100n, 5n])],
@@ -41,6 +48,7 @@ test('errorKey maps every wallet, contract and transport error to one UI key', (
     ['http', new HttpRequestError({ url: URL_, status: 502 })],
     ['rpc', new RpcRequestError({ url: URL_, body: {}, error: { code: -32000, message: 'header not found' } })],
     ['transport timeout', new TimeoutError({ url: URL_, body: {} })],
+    ['no wallet', new ProviderNotFoundError()],
     ['plain Error', new Error('x')],
     ['string', 'x'],
   ];
@@ -48,6 +56,9 @@ test('errorKey maps every wallet, contract and transport error to one UI key', (
     ser([
       ['rejected', { key: 'rejected' }],
       ['noGas', { key: 'noGas' }],
+      ['unauthorized 4100', { key: 'disconnected' }],
+      ['disconnected 4900', { key: 'disconnected' }],
+      ['chain disconnected 4901', { key: 'disconnected' }],
       ['blocked', { key: 'blocked' }],
       ['rootMismatch', { key: 'rootMismatch' }],
       ['alreadyClaimed', { key: 'alreadyClaimed' }],
@@ -60,6 +71,7 @@ test('errorKey maps every wallet, contract and transport error to one UI key', (
       ['http', { key: 'rpcFailed' }],
       ['rpc', { key: 'rpcFailed' }],
       ['transport timeout', { key: 'rpcFailed' }],
+      ['no wallet', { key: 'noWallet' }],
       ['plain Error', { key: 'unknown' }],
       ['string', { key: 'unknown' }],
     ]),

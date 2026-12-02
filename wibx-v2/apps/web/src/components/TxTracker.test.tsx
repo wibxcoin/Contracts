@@ -219,6 +219,32 @@ test('TxTracker shows the resumed note', () => {
   expect(screen.queryByText('Retomamos o acompanhamento de uma transação enviada antes de recarregar a página.')).not.toBeNull();
 });
 
+test('TxTracker after a confirmed approve alone shows Passo 1 de 2 concluído, whose primary goes back for step 2', async () => {
+  run([A]);
+  act(() => h.set(A.id, ok(A.id as Hex, A)));
+  await waitFor(() => expect(screen.queryByText('Passo 1 de 2 concluído')).not.toBeNull());
+  fireEvent.click(screen.queryByRole('button', { name: 'Continuar para o passo 2: migrar' })!);
+  expect(ser([screen.queryByText('Passo 1 de 2 concluído')?.closest('section')?.querySelector('button')?.className, onBack.mock.calls.length])).toBe(
+    ser(['btn btn-primary', 1]),
+  );
+});
+
+test('TxTracker shows no step-2 card once the claim is also confirmed, nor without a connected wallet', async () => {
+  run([A, B]);
+  act(() => {
+    h.set(A.id, ok(A.id as Hex, A));
+    h.set(B.id, ok(B.id as Hex, B));
+  });
+  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
+  const withClaim = screen.queryByText('Passo 1 de 2 concluído');
+  cleanup();
+  localStorage.clear();
+  run([A], { connected: false });
+  act(() => h.set(A.id, ok(A.id as Hex, A)));
+  await waitFor(() => expect(ser(loadTx(BUILD.chainId, MB))).toBe('[]'));
+  expect(ser([withClaim, screen.queryByText('Passo 1 de 2 concluído')])).toBe(ser([null, null]));
+});
+
 test('TxTracker success: a confirmed claim shows Migração concluída; Adicionar WBX à carteira watches exactly BUILD.wbx and reports the result', async () => {
   run([A, B]);
   act(() => {
@@ -237,7 +263,7 @@ test('TxTracker success: a confirmed claim shows Migração concluída; Adiciona
   const asset = { type: 'ERC20', options: { address: BUILD.wbx, symbol: 'WBX', decimals: 18 } };
   expect(ser([body, msgs, h.watch, BUILD.wbx])).toBe(
     ser([
-      '1.234 WBX novo foram enviados para 0x8CE1…2C00. O WBX antigo correspondente foi queimado.',
+      `1.234 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 1.234 WBX novo foram enviados para a sua carteira ${MB}.`,
       ['WBX adicionado à carteira.', failed, failed],
       [asset, asset, asset],
       '0x54B4c9DbEBE49AF407246d62f0b4f2A3F85CaDA9',
@@ -245,7 +271,7 @@ test('TxTracker success: a confirmed claim shows Migração concluída; Adiciona
   );
 });
 
-test('TxTracker success card is a sibling section.card after the tracker card, titled by a level-2 Migração concluída, with the empty data-watch live region in the DOM', async () => {
+test('TxTracker success card is a sibling section.card before the tracker card, titled by a level-2 Migração concluída, with the empty data-watch live region in the DOM', async () => {
   run([A, B]);
   act(() => {
     h.set(A.id, ok(A.id as Hex, A));
@@ -261,12 +287,56 @@ test('TxTracker success card is a sibling section.card after the tracker card, t
       card?.tagName,
       card?.className,
       card?.parentElement?.closest('.card') === null,
-      card?.previousElementSibling?.querySelector('.screen-heading')?.textContent,
+      card?.nextElementSibling?.querySelector('.screen-heading')?.textContent,
       document.querySelectorAll('h3').length,
       watch?.getAttribute('aria-live'),
       watch?.matches(':empty'),
     ]),
-  ).toBe(ser([true, 'SECTION', 'card', true, 'Acompanhamento', 0, 'polite', true]));
+  ).toBe(ser([true, 'SECTION', 'card success', true, 'Acompanhamento', 0, 'polite', true]));
+});
+
+test('TxTracker success shows the new token address in full with copy, the fake-token warning and the leftover approval read on-chain', async () => {
+  run([A, B]);
+  act(() => {
+    h.set(A.id, ok(A.id as Hex, A));
+    h.set(B.id, ok(B.id as Hex, B));
+  });
+  await waitFor(() => expect(screen.queryByText('0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.')).not.toBeNull());
+  const card = screen.queryByRole('heading', { level: 2, name: 'Migração concluída' })?.parentElement;
+  const labels = [...(card?.querySelectorAll('.address-label') ?? [])].map((x) => [x.textContent, x.nextElementSibling?.textContent]);
+  expect(
+    ser([
+      labels,
+      card?.querySelector('.value-copy .mono')?.textContent,
+      screen.queryByRole('button', { name: 'Copiar Endereço do WBX novo (token)' }) !== null,
+      card?.querySelector('.note')?.textContent,
+    ]),
+  ).toBe(
+    ser([
+      [
+        ['Endereço do WBX novo (token)', `${BUILD.wbx}Copiar`],
+        ['Aprovação restante para o Migrator (lida na rede agora)', '0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.'],
+      ],
+      BUILD.wbx,
+      true,
+      'Existem tokens falsos com o mesmo nome. Se adicionar manualmente, confira o endereço.',
+    ]),
+  );
+});
+
+test('TxTracker success reports a leftover approval amount, and the read error when the network fails', async () => {
+  run([B], { state: { allowance: { [mb]: 5n * WBX } } });
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  const left = '5 WBX. Sobrou porque a aprovação foi maior que a quantidade migrada. Ela só deixa o Migrator migrar WBX antigo desta carteira.';
+  await waitFor(() => expect(screen.queryByText(left)).not.toBeNull());
+  cleanup();
+  run([B], { state: { fail: true } });
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
+  const leftover = () => screen.queryByText('Aprovação restante para o Migrator (lida na rede agora)')?.nextElementSibling?.textContent;
+  const first = leftover();
+  await waitFor(() => expect(leftover()).toBe('Não foi possível ler a rede'));
+  expect(first).toBe('Lendo saldos na rede…');
 });
 
 test('TxTracker success without a connected wallet offers no add button; a confirmed approve alone shows no success card', async () => {
@@ -367,7 +437,7 @@ test('TxTracker calls row whose wallet cannot answer: Confirmada only on a Migra
   run([C1, C3, C4], { state: { claimed: { [mb]: 1100n * WBX }, logs } });
   await waitFor(() => expect(badges()[0]?.[1]).toBe('✓ Confirmada'));
   expect(ser([badges(), screen.queryByText('Migração concluída')?.closest('section')?.querySelector('p')?.textContent])).toBe(
-    ser([[['badge badge-confirmed', '✓ Confirmada'], PENDING, PENDING], '400 WBX novo foram enviados para 0x8CE1…2C00. O WBX antigo correspondente foi queimado.']),
+    ser([[['badge badge-confirmed', '✓ Confirmada'], PENDING, PENDING], `400 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 400 WBX novo foram enviados para a sua carteira ${MB}.`]),
   );
 });
 
@@ -569,4 +639,24 @@ test('TxTracker Safe row: a reverted receipt while the Safe service read fails s
   act(() => h.set(A.id, { isError: true, error: new Error('reverted') }));
   await waitFor(() => expect(ser(loadTx(BUILD.chainId, MB))).toBe('[]'));
   expect(ser([badges(), screen.queryAllByRole('alert').map((a) => a.querySelector('.alert-title')?.textContent)])).toBe(ser([FAILED, ['A transação falhou na rede']]));
+});
+
+test('TxTracker: the rail opens the rehearsal at the tracked request; another wallet is offered only after the migration', async () => {
+  const onRehearse = vi.fn();
+  const onOther = vi.fn();
+  const show = (entries: TxEntry[]) =>
+    renderWithWagmi(<TxTracker account={MB} entries={entries} resumed={false} connected onChange={() => {}} onBack={onBack} onOther={onOther} onRehearse={onRehearse} />, {
+      state: { root: BUILD.root, old: { [mb]: 5000n * WBX } },
+      files: { '/proofs/8c.json': SHARD_8C },
+    });
+  show([A]);
+  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
+  const before = screen.queryByText('Tem outra carteira com WBX antigo?');
+  cleanup();
+  show([A, B]);
+  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  await waitFor(() => expect(screen.queryByText('Tem outra carteira com WBX antigo?')).not.toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar outro endereço' }));
+  expect(ser([before, onRehearse.mock.calls, onOther.mock.calls.length])).toBe(ser([null, [['approve'], ['claim']], 1]));
 });

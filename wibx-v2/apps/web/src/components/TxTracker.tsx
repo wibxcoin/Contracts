@@ -3,7 +3,8 @@
 // and its stored entry to the new hash. `replaced` (another tx took the nonce, CR-03) and `cancelled` are not followed:
 // the old wait resolves with that tx's receipt, whose hash differs from the row's, so the row is Falhou. A final receipt removes the entry from storage while the row keeps its final state; chain state also clears
 // an entry whose step is already done (approve: allowance >= amount; claim/atomic: claimed >= base + amount). The explorer link
-// exists only on chain 1. A confirmed claim/atomic row shows the success card; the watched token is always BUILD.wbx.
+// exists only on chain 1. A confirmed claim/atomic row shows the success card above the rows (D: what was burned and sent, the new
+// token address in full with the fake-token warning, the leftover approval); the watched token is always BUILD.wbx.
 // CR-01: Migrator.claimed is cumulative, so a claim/atomic entry's step is done only at claimed >= base + amount (base =
 // claimed at send time); an entry without base is never settled by chain state.
 // 07-06: an atomic batch (kind calls) is one row waiting on useWaitForCallsStatus (timeout 0); wallet_getCallsStatus
@@ -18,7 +19,7 @@
 // BUILD.migrator) from BUILD.oldToken; claim: Migrated(account, amount) from BUILD.migrator), and a Safe row also needs
 // the service's isSuccessful === true. A receipt of the row's own tx without that is Falhou. IN-08: the service is asked
 // only for a contract account that answers Safe's getThreshold(), so other smart wallets' hashes never leave the app.
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { erc20Abi, getAddress, isAddressEqual, parseAbi, parseEventLogs, type Address, type Hex, type TransactionReceipt } from 'viem';
 import { useBytecode, usePublicClient, useReadContract, useWaitForCallsStatus, useWaitForTransactionReceipt, useWatchAsset } from 'wagmi';
@@ -27,10 +28,14 @@ import { BUILD, explorerUrl } from '../build.ts';
 import { useEligibility, type Eligibility } from '../eligibility.ts';
 import { receiptErrorKey } from '../errors.ts';
 import { isContractAccount, useSafeTx } from '../safe.ts';
-import { formatAmount, shortAddress } from '../format.ts';
+import { formatAmount } from '../format.ts';
 import { LangContext, useT, type Key } from '../i18n.ts';
 import { removeTx, replaceTx, upsertTx, type Step, type TxEntry } from '../txStore.ts';
+import { Value } from './Address.tsx';
 import { ErrorAlert } from './ErrorAlert.tsx';
+import { Journey, StageTag, type Stage } from './Journey.tsx';
+import { Shot } from './Rehearsal.tsx';
+import { Icon, useHeadingFocus } from './ui.tsx';
 
 type Status = 'pending' | 'confirmed' | 'failed' | 'replaced' | 'queued';
 // [glyph, label, palette]: the Safe queue uses the pending palette.
@@ -181,7 +186,27 @@ function CallsRow({ account, entry, onConfirmed, onBack }: {
   );
 }
 
-export function TxTracker({ account, entries, resumed, connected, onChange, onApproved, onBack, autoFocus }: {
+// The Migrator allowance left after the migration, read on-chain when the success card mounts (its own query, so
+// never the pre-claim value the eligibility reads still hold for a moment). After a full exact approve it is 0.
+function LeftoverApproval({ account }: { account: Address }) {
+  const tr = useT();
+  const lang = useContext(LangContext);
+  const r = useReadContract({ address: BUILD.oldToken, abi: erc20Abi, functionName: 'allowance', args: [account, BUILD.migrator] });
+  return (
+    <>
+      <p className="address-label">{tr('success.allowance')}</p>
+      <p aria-live="polite">
+        {r.isSuccess
+          ? r.data === 0n
+            ? tr('success.allowanceZero')
+            : tr('success.allowanceLeft', { amount: formatAmount(r.data, lang) })
+          : tr(r.isError ? 'err.rpcFailed.title' : 'loading.reads')}
+      </p>
+    </>
+  );
+}
+
+export function TxTracker({ account, entries, resumed, connected, onChange, onApproved, onBack, onOther, prepared, onRehearse, autoFocus }: {
   account: Address;
   entries: TxEntry[];
   resumed: boolean;
@@ -189,14 +214,14 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
   onChange(entries: TxEntry[]): void;
   onApproved?(amount: bigint | null): void;
   onBack(): void;
+  onOther?: () => void;
+  prepared?: string;
+  onRehearse?: (request: 'approve' | 'claim') => void;
   autoFocus?: boolean;
 }) {
   const tr = useT();
   const lang = useContext(LangContext);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (autoFocus) heading.current?.focus();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only: focus follows a screen change, never a prop flip
+  const heading = useHeadingFocus(autoFocus);
 
   const el = useEligibility(account, true);
   const r = el.state === 'done' ? el.result : null;
@@ -205,6 +230,10 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
   }, [r?.allowance, r?.claimed]); // eslint-disable-line react-hooks/exhaustive-deps -- on each chain re-read
 
   const [success, setSuccess] = useState<TxEntry | null>(null);
+  // Only an approve went through: the migration itself is still undone. Without this card users read "Aprovação
+  // Confirmada" as the end and leave; it points them back to Screen 2 for step 2.
+  const [approvedOnly, setApprovedOnly] = useState(false);
+  const nextStep = approvedOnly && connected && entries.every((e) => e.step === 'approve');
   const [watch, setWatch] = useState<'done' | 'failed' | null>(null);
   const watchAsset = useWatchAsset();
   const add = () =>
@@ -217,47 +246,91 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
     onChange(entries.map((e) => (e.id === old ? { ...e, id: next, replacedFrom: old as Hex } : e)));
   };
 
+  const request = entries.every((e) => e.step === 'approve') ? 'approve' : 'claim';
+  const stage: Stage = success ? 'done' : request === 'approve' ? 'approve' : 'migrate';
   return (
-    <>
-      <section className="card">
-        <h1 ref={heading} className="screen-heading" tabIndex={-1}>
-          {tr('track.heading')}
-        </h1>
-        {resumed && <p className="note">{tr('track.resumed')}</p>}
-        <ul aria-live="polite">
-          {entries.map((e, i) => {
-            // WR-02: a confirmed approve reports its amount up (allowanceLow on Screen 2); a confirmed claim clears it.
-            const onConfirmed = () => {
-              onApproved?.(e.step === 'approve' ? BigInt(e.amount) : null);
-              if (e.step !== 'approve') setSuccess(e);
-            };
-            return e.kind === 'calls' ? (
-              <CallsRow key={i} account={account} entry={e} onConfirmed={onConfirmed} onBack={onBack} />
-            ) : (
-              <TxRow key={i} account={account} entry={e} onReplace={(next) => replace(e.id, next)} onConfirmed={onConfirmed} onBack={onBack} />
-            );
-          })}
-        </ul>
-        <button type="button" className="btn btn-secondary" onClick={onBack}>
-          {tr('track.back')}
-        </button>
-      </section>
-      {success && (
-        <section className="card">
-          <h2>{tr('success.heading')}</h2>
-          <p>{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), short: shortAddress(account) })}</p>
-          {connected && (
-            <>
-              <button type="button" className="btn btn-primary" onClick={add}>
-                {tr('cta.watch')}
-              </button>
-              <p data-watch aria-live="polite">
-                {watch === 'done' ? tr('watch.done') : watch ? tr('watch.failed', { address: BUILD.wbx }) : ''}
-              </p>
-            </>
-          )}
+    <div className="flow">
+      <div className="flow-main">
+        {success && (
+          <section className="card success">
+            <span className="success-mark">
+              <Icon name="check" size={36} />
+            </span>
+            <h2>{tr('success.heading')}</h2>
+            <p className="lead">{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), address: account })}</p>
+            <hr className="divider" />
+            <div className="two-up">
+              <div className="stack">
+                <span className="safe safe-sign">{tr('success.last')}</span>
+                <h2>{tr('success.addHeading')}</h2>
+                {connected && (
+                  <>
+                    <p>{tr('reh.9.body')}</p>
+                    <button type="button" className="btn btn-primary" onClick={add}>
+                      {tr('cta.watch')}
+                    </button>
+                    <p data-watch aria-live="polite">
+                      {watch === 'done' ? tr('watch.done') : watch ? tr('watch.failed', { address: BUILD.wbx }) : ''}
+                    </p>
+                  </>
+                )}
+                <p className="address-label">{tr('success.token')}</p>
+                <Value chainId={BUILD.chainId} kind="address" value={BUILD.wbx} copy={tr('success.token')} />
+                <p className="note">{tr('success.fakeTokens')}</p>
+              </div>
+              <Shot src="metamask/adicionar-token.png" alt={tr('reh.9.alt')} caption={tr('reh.shot')} />
+            </div>
+            <hr className="divider" />
+            <LeftoverApproval account={account} />
+          </section>
+        )}
+        <section className="card tracking">
+          <StageTag stage={stage} safe={null} />
+          <h1 ref={heading} className="screen-heading" tabIndex={-1}>
+            {tr('track.heading')}
+          </h1>
+          {resumed && <p className="note">{tr('track.resumed')}</p>}
+          <ul aria-live="polite">
+            {entries.map((e, i) => {
+              // WR-02: a confirmed approve reports its amount up (allowanceLow on Screen 2); a confirmed claim clears it.
+              const onConfirmed = () => {
+                onApproved?.(e.step === 'approve' ? BigInt(e.amount) : null);
+                if (e.step === 'approve') setApprovedOnly(true);
+                else setSuccess(e);
+              };
+              return e.kind === 'calls' ? (
+                <CallsRow key={i} account={account} entry={e} onConfirmed={onConfirmed} onBack={onBack} />
+              ) : (
+                <TxRow key={i} account={account} entry={e} onReplace={(next) => replace(e.id, next)} onConfirmed={onConfirmed} onBack={onBack} />
+              );
+            })}
+          </ul>
+          <button type="button" className="btn btn-secondary" onClick={onBack}>
+            {tr('track.back')}
+          </button>
         </section>
-      )}
-    </>
+        {nextStep && (
+          <section className="card" aria-live="polite">
+            <h2>{tr('next.heading')}</h2>
+            <p>{tr('next.body')}</p>
+            <button type="button" className="btn btn-primary" onClick={onBack}>
+              {tr('next.cta')}
+            </button>
+          </section>
+        )}
+      </div>
+      <aside className="flow-side">
+        <Journey stage={stage} prepared={prepared} onRehearse={onRehearse && (() => onRehearse(request))} />
+        {success && onOther && (
+          <div className="panel">
+            <strong>{tr('other.title')}</strong>
+            <p className="hint">{tr('other.body')}</p>
+            <button type="button" className="link" onClick={onOther}>
+              {tr('panel.lookupAnother')}
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
   );
 }

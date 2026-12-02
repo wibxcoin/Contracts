@@ -8,8 +8,9 @@ import { createConfig, http, type Config } from 'wagmi';
 import { connect, disconnect } from 'wagmi/actions';
 import { injected } from 'wagmi/connectors';
 import { BUILD, chain } from './build.ts';
+import { currentTheme } from './theme.ts';
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const FONT = '"Red Hat Display", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const transports = { [chain.id]: http(BUILD.rpcUrl) };
 
 function appKit(projectId: string) {
@@ -19,10 +20,10 @@ function appKit(projectId: string) {
     networks: [chain],
     projectId,
     themeMode: 'light',
-    metadata: { name: 'WiBX', description: 'Migração WiBX', url: location.origin, icons: [] },
+    metadata: { name: 'Wibx', description: 'Migração Wibx', url: location.origin, icons: [] },
     features: { email: false, socials: false, swaps: false, onramp: false, analytics: false },
     enableCoinbase: false,
-    themeVariables: { '--w3m-accent': '#1D4ED8', '--w3m-border-radius-master': '2px', '--w3m-font-family': FONT },
+    themeVariables: { '--w3m-accent': '#007a35', '--w3m-border-radius-master': '2px', '--w3m-font-family': FONT },
   });
   return { config: adapter.wagmiConfig, modal };
 }
@@ -35,11 +36,13 @@ export const wagmiConfig: Config =
 // Injected (fork/E2E builds): rejects when the wallet rejects (map with errorKey). AppKit (chain-1 builds): resolves
 // once the modal opens, so a connect rejection surfaces inside the modal, never as the app's `rejected` alert (IN-04).
 export async function openConnect(): Promise<void> {
+  kit?.modal.setThemeMode(currentTheme());
   if (kit) await kit.modal.open();
   else await connect(wagmiConfig, { connector: wagmiConfig.connectors[0]! });
 }
 
 export async function openAccount(): Promise<void> {
+  kit?.modal.setThemeMode(currentTheme());
   if (kit) await kit.modal.open({ view: 'Account' });
   else await disconnect(wagmiConfig);
 }
