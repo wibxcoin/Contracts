@@ -1,0 +1,256 @@
+# Wibx 2.0 CI (wibx-v2/): one job per gate, each job a slice of the `ci` script in wibx-v2/package.json.
+# Setup steps are repeated through per-STEP anchors (YAML cannot append items to an aliased sequence).
+name: wibx-v2
+
+on:
+  push:
+    branches: [master, feature/wibx-v2] # feature/wibx-v2: per-branch badge and Codecov; the double run on the PR is accepted
+    paths: &paths
+      - 'wibx-v2/**'
+      - '.github/workflows/wibx-v2.yml'
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: "false"
+  NX_NO_CLOUD: "true"
+
+# Applies to `run` steps only; `uses` steps get explicit paths under wibx-v2/.
+defaults:
+  run:
+    working-directory: wibx-v2
+
+jobs:
+  build-lint-test:
+    name: build + lint + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: wibx-v2/package.json
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: wibx-v2/.nvmrc
+          cache: pnpm
+          cache-dependency-path: wibx-v2/pnpm-lock.yaml
+      # Release downloads from GitHub fail now and then (HTTP 618 on the attestation file), in one of the parallel
+      # jobs; the action has no retry, so a failed install waits and runs once more.
+      - &foundry
+        id: foundry
+        continue-on-error: true
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.9.0
+      - &foundry-wait
+        if: steps.foundry.outcome == 'failure'
+        run: sleep 30
+      - &foundry-retry
+        if: steps.foundry.outcome == 'failure'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.9.0
+      - &install
+        run: pnpm install --frozen-lockfile
+      - &forge-guard
+        run: "forge --version | grep -qxF 'forge Version: 1.9.0'"
+      - name: dependency audit (0 advisories)
+        run: pnpm audit
+      - run: pnpm exec nx run-many -t build lint test --output-style=static
+      # After nx: WS-03 spawns the web vitest, which reads packages/contracts/out/.
+      - run: node --test tools/workspace.test.mjs tools/deploy-lib.test.mjs tools/rehearse.test.mjs
+      - &drift
+        name: drift check
+        # HYG-02: runs even if an earlier step failed (rehearse, for example), but not on cancellation.
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --exit-code -- packages/contracts/deployments packages/contracts/script/config
+          test -z "$(git status --porcelain -- packages/contracts/deployments packages/contracts/script/config)"
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # Codecov OIDC, this job only
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *foundry-wait
+      - *foundry-retry
+      - *install
+      - *forge-guard
+      # Gate 1: forge coverage + empty coverage-gaps.json (through nx, because the target depends on deps and build).
+      - run: pnpm exec nx run-many -t coverage --output-style=static
+      # Gate 2: Vitest 100% thresholds in snapshot and web (also writes the lcov).
+      - run: pnpm exec nx run-many -t test --projects=@wibx/snapshot,@wibx/web --output-style=static
+      # SF: is relative and ambiguous across the 3 projects; prefix it with the repo root. perl (not sed -i) behaves the same on Linux and macOS.
+      - name: prefixar SF com wibx-v2/
+        run: |
+          perl -pi -e 's#^SF:#SF:wibx-v2/packages/contracts/#' packages/contracts/lcov.info
+          perl -pi -e 's#^SF:#SF:wibx-v2/packages/snapshot/#' packages/snapshot/coverage/lcov.info
+          perl -pi -e 's#^SF:#SF:wibx-v2/apps/web/#' apps/web/coverage/lcov.info
+      # Uploads only after both gates. Auth via OIDC, no token on file.
+      # If OIDC fails on the first run: remove use_oidc and id-token: write and pass
+      # `token: ${{ secrets.CODECOV_TOKEN }}` on each upload.
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: contracts
+          name: contracts
+          files: wibx-v2/packages/contracts/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: snapshot
+          name: snapshot
+          files: wibx-v2/packages/snapshot/coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          flags: web
+          name: web
+          files: wibx-v2/apps/web/coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - *drift
+
+  slither:
+    name: slither
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *foundry-wait
+      - *foundry-retry
+      - &uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.14"
+      # uv tool install ignores hashes in -c files; uv pip --require-hashes enforces them.
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/slither"
+          uv pip install --python "$RUNNER_TEMP/slither" --require-hashes -r packages/contracts/slither-requirements.txt
+          echo "$RUNNER_TEMP/slither/bin" >> "$GITHUB_PATH"
+      - *install
+      - *forge-guard
+      # Only `deps` (soldeer): the slither script compiles on its own into .slither/out.
+      - run: pnpm --filter @wibx/contracts run deps
+      - run: pnpm --filter @wibx/contracts run slither
+
+  halmos:
+    name: halmos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *foundry-wait
+      - *foundry-retry
+      - *uv
+      # uv tool install ignores hashes in -c files; uv pip --require-hashes enforces them.
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/halmos"
+          uv pip install --python "$RUNNER_TEMP/halmos" --require-hashes -r packages/contracts/halmos-requirements.txt
+          echo "$RUNNER_TEMP/halmos/bin" >> "$GITHUB_PATH"
+      - *install
+      - *forge-guard
+      # Only `deps` (soldeer): the halmos script compiles on its own into .halmos/out.
+      - run: pnpm --filter @wibx/contracts run deps
+      - run: pnpm --filter @wibx/contracts run halmos
+
+  erc7730:
+    name: erc7730
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *uv
+      # uv tool install ignores hashes in -c files; uv pip --require-hashes enforces them.
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/erc7730"
+          uv pip install --python "$RUNNER_TEMP/erc7730" --require-hashes -r packages/contracts/erc7730-requirements.txt
+          echo "$RUNNER_TEMP/erc7730/bin" >> "$GITHUB_PATH"
+      - *install
+      - run: pnpm --filter @wibx/contracts run erc7730
+
+  fork:
+    name: fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # First step, before checkout: without the secret it fails here and never reaches rehearse.sh's public fallback.
+      # working-directory: . because wibx-v2/ does not exist yet before checkout.
+      - &secret-guard
+        name: guarda do secret MAINNET_RPC_URL
+        working-directory: .
+        env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: |
+          if [ -z "$MAINNET_RPC_URL" ]; then
+            echo "::error::secret MAINNET_RPC_URL ausente (Settings > Secrets and variables > Actions; PRs de fork e do Dependabot nao recebem secrets)"
+            exit 1
+          fi
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *foundry-wait
+      - *foundry-retry
+      - *install
+      - *forge-guard
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t test:fork --output-style=static
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t rehearse --output-style=static
+      - *drift
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # e2e starts rehearse in HOLD, so it needs the secret too.
+      - *secret-guard
+      - *checkout
+      - *pnpm
+      - *node
+      - *foundry
+      - *foundry-wait
+      - *foundry-retry
+      - *install
+      - *forge-guard
+      - run: pnpm --filter @wibx/web exec playwright install --with-deps --only-shell chromium
+      - env:
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+        run: pnpm exec nx run-many -t e2e --output-style=static
+      - *drift

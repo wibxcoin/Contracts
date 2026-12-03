@@ -1,0 +1,10 @@
+{
+  "block": "26438039",
+  "blockHash": "0x1b78f3f7c31cd5816085c215191aa0ec48c699c065ad3da1afafa0506e911a34",
+  "generatedBy": "packages/snapshot snapshot --block 26438039",
+  "leafCount": 18697,
+  "legacyTotalSupply": "11751286309000000000000000000",
+  "root": "0x7f0e703b7b4f582547eccf4d2af6b85976b554d2f12eead5d5ac4e0d6a1b8e93",
+  "treasury": "662441748983729181406807729",
+  "treeTotal": "11337558251016270818593192271"
+}

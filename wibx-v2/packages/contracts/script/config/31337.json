@@ -1,0 +1,13 @@
+{
+  "beneficiary": "0xC1AB0c708aA638aD492D99383217C033f0eeaB95",
+  "deployerNonce": 2,
+  "owners": [
+    "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+  ],
+  "safe": "0x65b9014Edcca2FA118C86395fE616416396d5d87",
+  "snapshotBlock": "26438039",
+  "threshold": 2,
+  "vaultSafe": "0xe10d54FB65988bD998a863663Fa7c24b06b0fA10"
+}
