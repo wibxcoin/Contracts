@@ -1,0 +1,131 @@
+{
+  "block": "26438039",
+  "blockHash": "0x1b78f3f7c31cd5816085c215191aa0ec48c699c065ad3da1afafa0506e911a34",
+  "burned": "248713691000000000000000000",
+  "classes": {
+    "contract": {
+      "count": 19,
+      "sum": "936754640654709023631607"
+    },
+    "eoa": {
+      "count": 18646,
+      "sum": "11334138938463850976020149363"
+    },
+    "eoa-7702": {
+      "count": 32,
+      "sum": "2482557911765133549411301"
+    }
+  },
+  "contracts": [
+    {
+      "account": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+      "cap": "351307342815108856233421"
+    },
+    {
+      "account": "0x000000fee13a103A10D593b9AE06b3e05F2E7E1c",
+      "cap": "4380409221847936"
+    },
+    {
+      "account": "0x06CFf7088619C7178F5e14f0B119458d08d2f5ef",
+      "cap": "1"
+    },
+    {
+      "account": "0x07197a25bF7297C2c41dd09a79160D05b6232BcF",
+      "cap": "136398258036029980358673"
+    },
+    {
+      "account": "0x212b32f8AB8A1b5751632ba0729149c5Db98348a",
+      "cap": "10000000000000000000"
+    },
+    {
+      "account": "0x3B4C5c67e60C34b0EA78fB5dEFd09Eb83B5AF9c1",
+      "cap": "80000000000000000"
+    },
+    {
+      "account": "0x3E07bE15370D8B12D80A159a7ef14B9e51869497",
+      "cap": "13398453241377562237247"
+    },
+    {
+      "account": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
+      "cap": "431594005794419112828580"
+    },
+    {
+      "account": "0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0",
+      "cap": "1"
+    },
+    {
+      "account": "0x6E4141d33021b52C91c28608403db4A0FFB50Ec6",
+      "cap": "1"
+    },
+    {
+      "account": "0x7b4e9914c7F8189Ce89f1e24A7F5729e936b01Cb",
+      "cap": "3988148506180476603475"
+    },
+    {
+      "account": "0x848B519dF533Db837103a56209D08cE35D2548D4",
+      "cap": "999999998670386"
+    },
+    {
+      "account": "0x8F10B468b06c6FD214B65F87778827F7D113f996",
+      "cap": "1"
+    },
+    {
+      "account": "0x9008D19f58AAbD9eD0D60971565AA8510560ab41",
+      "cap": "49980526919842749243"
+    },
+    {
+      "account": "0xBb365c77487CDe86efd1E330F334DF9f03173a83",
+      "cap": "69"
+    },
+    {
+      "account": "0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D",
+      "cap": "1"
+    },
+    {
+      "account": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
+      "cap": "313246373548240"
+    },
+    {
+      "account": "0xD55B8f62f59160Ba1C7327284f35cb7B8b798B6F",
+      "cap": "496836523646"
+    },
+    {
+      "account": "0xF9f93c07993ed37B27C5d2DA7865c36DB707C271",
+      "cap": "8366040520762030686"
+    }
+  ],
+  "excluded": [
+    {
+      "address": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
+      "balance": "411849223197556649048007783",
+      "reason": "Recipient of the full stolen amount from the incident wallet (confirmed by MB, LNCH-04)"
+    },
+    {
+      "address": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
+      "balance": "0",
+      "reason": "Mercado Bitcoin incident wallet (PROJECT.md)"
+    }
+  ],
+  "excludedTotal": "411849223197556649048007783",
+  "leafCount": 18697,
+  "legacyTotalSupply": "11751286309000000000000000000",
+  "maxSupply": "13200000000000000000000000000",
+  "migrationSupply": "12000000000000000000000000000",
+  "reserveSupply": "1200000000000000000000000000",
+  "root": "0x7f0e703b7b4f582547eccf4d2af6b85976b554d2f12eead5d5ac4e0d6a1b8e93",
+  "treasury": "662441748983729181406807729",
+  "treeTotal": "11337558251016270818593192271",
+  "unredeemable": [
+    {
+      "address": "0x000000000000000000000000000000000000dEaD",
+      "balance": "2047791145105412303807",
+      "reason": "Burn address: nobody can approve or claim"
+    },
+    {
+      "address": "0xbB97e381F1d1e94ffa2A5844F6875e6146981009",
+      "balance": "1876786995027426946496139",
+      "reason": "Legacy token contract self-balance: nobody can approve or claim"
+    }
+  ],
+  "unredeemableTotal": "1878834786172532358799946"
+}

@@ -1,0 +1,57 @@
+[profile.default]
+src = "src"
+out = "out"
+test = "test"
+script = "script"
+libs = ["dependencies"]
+solc = "0.8.38"
+# osaka = live mainnet fork (Fusaka, 2025-12-03); CLZ probe returned 0x…ff at block 26437574 on 2026-11-17
+evm_version = "osaka"
+optimizer = true
+optimizer_runs = 200
+fs_permissions = [
+    { access = "read", path = "./test/fixtures" },
+    { access = "read", path = "./out/WBX.sol" },
+    { access = "read", path = "../snapshot/out" },
+    { access = "read", path = "../snapshot/excluded.json" },
+    # Read-only but for the rehearsal's own file: nothing may rewrite the mainnet script/config/1.json.
+    { access = "read", path = "./script/config" },
+    { access = "read-write", path = "./script/config/31337.json" },
+    { access = "read-write", path = "./deployments" },
+    { access = "read-write", path = "./cache/deploy-test" },
+    { access = "read", path = "./erc7730" },
+]
+remappings = [
+    "@openzeppelin/contracts/=dependencies/@openzeppelin-contracts-5.7.0/",
+    "forge-std/=dependencies/forge-std-1.17.0/src/",
+]
+
+[profile.default.coverage]
+report = ["gaps", "lcov"]
+exclude_tests = true
+
+[rpc_endpoints]
+mainnet = "${MAINNET_RPC_URL}"
+
+[etherscan]
+mainnet = { key = "${ETHERSCAN_API_KEY}" }
+
+[profile.default.invariant]
+# Reverting handler calls are the attempted bypasses; they are discarded, not failures.
+runs = 512
+depth = 128
+fail_on_revert = false
+
+[soldeer]
+# Hand-written remappings above: Soldeer's generated forge-std remapping lacks src/.
+remappings_generate = false
+remappings_version = false
+recursive_deps = false
+
+[dependencies]
+forge-std = "1.17.0"
+"@openzeppelin-contracts" = "5.7.0"
+
+[lint]
+# Lint runs as its own gated Nx target (forge lint --deny warnings).
+lint_on_build = false
