@@ -1,70 +1,66 @@
-// Screen 2 (WEB-02, WEB-04, WEB-10): stage 2 for a pasted address, stages 4 and 5 for the connected wallet, with the
-// journey rail beside it. Both modes: the eligibility <dl>, the state alert, the shortfall note and the
-// proof line; one alert under the h1: the read error or rootMismatch first, else `alert` (a wallet error), the flow's or the state's. Connected mode adds the
-// new-balance row and, when eligibility is `ok`, the action (C-08): amount field + Máximo (default and Máximo = the
-// full-precision claimable), the step list with the exact-approve note, what the wallet will show (WalletPreview),
-// the irreversible summary (with the account in full) and its "Entendi" box right above the migrate button, and the
-// primary, which the soft gates also hold (the three "Vou conferir" boxes before an approval). Send gate: useClaim is enabled only on the build chain, with kind ok (proof verified
-// against the on-chain root equal to BUILD.root) and a valid amount; the primary acts only in phase ready. Read-only
-// mode (pasted address) always has the back link, plus the primary connect CTA only when the address can migrate (ok). All text is rendered through React
-// (no raw HTML), so shard or RPC data can never inject markup.
+// Screen 2, the connected wallet (WEB-02, WEB-04, WEB-10), in two steps so each screen asks for one thing: `amount` (how
+// much; its button never opens the wallet) and `confirm` (one wallet request: approve, migrate, or both in atomic mode),
+// with what the wallet will show (WalletPreview), the irreversible summary (with the account in full) and its "Entendi"
+// box right above the migrate button, and the primary, which the soft gates also hold (the three "Vou conferir" boxes
+// before an approval). Send gate: useClaim is enabled only on the build chain, with kind ok (proof verified against the
+// on-chain root equal to BUILD.root) and a valid amount; the primary acts only in phase ready.
+// One alert at a time: a read error or rootMismatch first, else `alert` (a wallet error), the flow's or the state's. What
+// the person can just retry shows above the button, with everything ticked kept; the rest takes the screen.
+// `text` null = no amount chosen yet: the confirm step then falls back to the amount step, and an approval already on the
+// chain (the page was closed after it) offers to go straight to the second confirmation.
 import { useContext, useId, useState } from 'react';
 import { formatUnits, type Address } from 'viem';
 import { BUILD } from '../build.ts';
 import { useClaim } from '../claim.ts';
-import { useEligibility, useSnapshotDate, type Leaf } from '../eligibility.ts';
+import { useEligibility, type Leaf } from '../eligibility.ts';
 import { alertOf, type Alert } from '../errors.ts';
 import { formatAmount, formatExact, parseAmount } from '../format.ts';
-import { LangContext, useT } from '../i18n.ts';
+import { LangContext, useT, type ErrorKey } from '../i18n.ts';
 import type { TxEntry } from '../txStore.ts';
 import type { WalletId } from '../wallets.ts';
+import { AddToken } from './AddToken.tsx';
+import { Balances, useStateAlert } from './Balances.tsx';
 import { ErrorAlert } from './ErrorAlert.tsx';
-import { Journey, StageTag, type Stage } from './Journey.tsx';
+import { ModeBand } from './Mode.tsx';
 import { useWrongNetwork } from './NetworkGuard.tsx';
-import { NeverAsks } from './Trust.tsx';
-import { Callout, Icon, useHeadingFocus } from './ui.tsx';
+import { Icon } from './ui.tsx';
 import { GATE, WalletPreview, type GateKey } from './WalletPreview.tsx';
 
 const NO_LEAF: Leaf = { cap: 0n, proof: [] };
 // Contract-side amount errors are field errors, not alerts.
 const FIELD = { amountZero: 'amount.zero', amountExceeds: 'amount.exceeds' } as const;
+// Wallet and flow errors that need a screen of their own; the others are retried from where the person is.
+const FULL: readonly ErrorKey[] = ['notEligible', 'blocked', 'noOldBalance', 'alreadyClaimed', 'rootMismatch', 'disconnected', 'allowanceLow', 'shardFailed'];
 
-export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onSent, wallet: preferred = 'metamask', onWallet: onPrefer, prepared, onRehearse, alert, autoFocus }: {
+export function ClaimPanel({ account, approved = null, step, onStep, onSent, onReconnect, onLookup, wallet, onWallet, alert }: {
   account: Address;
-  readOnly: boolean;
   approved?: bigint | null;
-  onBack?: () => void;
-  onConnect?: () => void;
-  onSent?: (entry: TxEntry) => void;
-  wallet?: WalletId;
-  onWallet?: (w: WalletId) => void;
-  prepared?: string;
-  onRehearse?: (request: 'approve' | 'claim') => void;
+  step: 'amount' | 'confirm';
+  onStep(s: 'amount' | 'confirm'): void;
+  onSent(entry: TxEntry): void;
+  onReconnect(): void;
+  onLookup(): void;
+  wallet: WalletId;
+  onWallet(w: WalletId): void;
   alert?: Alert | null;
-  autoFocus?: boolean;
 }) {
   const tr = useT();
   const lang = useContext(LangContext);
   const e = useEligibility(account);
-  const date = useSnapshotDate(lang) ?? '';
+  const stateAlert = useStateAlert(e);
   const wrong = useWrongNetwork();
   const id = useId();
-  const heading = useHeadingFocus(autoFocus);
-  const [wallet, setWallet] = useState(preferred);
-  const onWallet = (w: WalletId) => {
-    setWallet(w);
-    onPrefer?.(w);
-  };
   const [checks, setChecks] = useState<readonly GateKey[]>([]);
   const [ack, setAck] = useState<string | null>(null);
+  // "Aprovar de novo" after the wallet lowered the approval: back to the checks, never straight to the wallet.
+  const [again, setAgain] = useState(false);
   const amt = (x?: bigint | null) => formatAmount(x ?? 0n, lang);
   const done = e.state === 'done' ? e : null;
   const r = done?.result ?? null;
   const leaf = done?.leaf ?? NO_LEAF;
 
-  // null text follows the full-precision claimable (the default, and what Máximo restores). Back from Screen 3 after an
-  // approve, the field starts at that approved amount: resetting it to the maximum asked a partial migrator to approve
-  // again, as if step 1 had not happened.
+  // Back from Screen 3 after an approve, the field starts at that approved amount: resetting it to the maximum asked a
+  // partial migrator to approve again, as if the first confirmation had not happened.
   const [text, setText] = useState<string | null>(approved ? formatUnits(approved, 18) : null);
   const claimable = r?.claimable ?? 0n;
   const value = text ?? formatUnits(claimable, 18);
@@ -79,244 +75,197 @@ export function ClaimPanel({ account, readOnly, approved, onBack, onConnect, onS
     claimed: r?.claimed ?? 0n,
     syncing: !!done?.fetching,
     approved,
-    enabled: !readOnly && !wrong && r?.kind === 'ok' && local === null,
+    enabled: !wrong && r?.kind === 'ok' && local === null,
     onConfirmed: () => done?.refetch(),
-    onSent: (entry) => onSent?.(entry),
+    onSent,
   });
   const field = local ?? FIELD[claim.error?.key as keyof typeof FIELD] ?? null;
-  const flow = claim.error && !(claim.error.key in FIELD) ? claim.error : null;
+  const flow = claim.error && !(claim.error.key in FIELD) && !(again && claim.error.key === 'allowanceLow') ? claim.error : null;
   const shown = amt(amount);
-  // IN-01: the approve step and the irreversible summary state the exact amount burned; CTAs and the list truncate.
+  // IN-01: the approve step and the irreversible summary state the exact amount burned; titles and buttons truncate.
   const exact = formatExact(amount ?? 0n, lang);
   const atomic = claim.mode === 'atomic';
-  const loading = claim.phase === 'simulating' ? tr('loading.simulate') : claim.phase === 'signing' || claim.phase === 'pending' ? tr('loading.signature') : '';
-  // One alert per screen (08-02), in priority order. A read error (its retry is the only way back to data) and
-  // rootMismatch (the integrity warning) always show. On the wrong network NetworkGuard shows its alert, so the
-  // action-related ones are dropped; a read-only lookup keeps its eligibility alert (reads target the build chain).
+  const kind = atomic ? 'atomic' : claim.step;
+  const ok = r?.kind === 'ok';
+
+  // A read error (its retry is the only way back to data) and rootMismatch (the integrity warning) always show. On the
+  // wrong network NetworkGuard shows its alert, so the others are dropped.
   type Shown = Parameters<typeof ErrorAlert>[0];
-  const stateAlert: Shown | null =
-    e.state === 'error'
-      ? { k: e.key, onAction: e.retry }
-      : r && r.kind !== 'ok'
-        ? { k: r.kind, vars: { N: BUILD.snapshotBlock, date, cap: amt(r.cap), remaining: amt(r.remaining) } }
-        : null;
   const flowAlert: Shown | null = flow && {
     k: alertOf(flow).k,
     vars: { ...alertOf(flow).vars, allowance: amt(flow.allowance), amount: shown },
-    onAction: flow.key === 'allowanceLow' ? () => setText(formatUnits(flow.allowance!, 18)) : undefined,
-    onSecondary: claim.send,
+    onAction: flow.key === 'allowanceLow' ? () => setText(formatUnits(flow.allowance!, 18)) : flow.key === 'disconnected' ? onReconnect : undefined,
+    onSecondary: () => {
+      setAgain(true);
+      setChecks([]);
+    },
   };
+  const walletAlert: Shown | null = alert ? { ...alert, onAction: alert.k === 'disconnected' ? onReconnect : undefined } : null;
   const critical = e.state === 'error' || r?.kind === 'rootMismatch';
-  const shownAlert = critical ? stateAlert : wrong ? (readOnly ? stateAlert : null) : (alert ?? flowAlert ?? stateAlert);
-  const badge = claim.phase === 'signing' && (
-    <span className="badge badge-awaiting">
-      <span aria-hidden="true">…</span> {tr('status.awaiting')}
-    </span>
-  );
+  const shownAlert = critical ? stateAlert : wrong ? null : (walletAlert ?? flowAlert ?? stateAlert);
+  // Without an `ok` state there is no screen to show it on: it takes this one.
+  const full = shownAlert && (!ok || FULL.includes(shownAlert.k)) ? shownAlert : null;
+  const inline = full ? null : shownAlert;
 
-  const kind = atomic ? 'atomic' : claim.step;
-  const ok = !readOnly && r?.kind === 'ok';
-  const calm = ok && kind === 'approve'; // the approve step moves nothing
   // The soft gates (display only, never a security check): the three "Vou conferir" boxes before an approval, the
   // "Entendi" box before anything irreversible, bound to the exact amount it was ticked for.
   const left = kind === 'claim' ? 0 : GATE.length - checks.length;
   const open = left === 0 && (kind === 'approve' || ack === exact);
   const toggle = (k: GateKey) => setChecks((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
-  const stage: Stage = readOnly ? 'lookup' : ok ? (kind === 'claim' ? 'migrate' : 'approve') : r?.kind === 'alreadyClaimed' ? 'done' : 'connect';
+  const loading = claim.phase === 'simulating' ? tr('loading.simulate') : claim.phase === 'signing' || claim.phase === 'pending' ? tr('loading.signature') : '';
+  const pending = claim.phase === 'signing' || claim.phase === 'pending';
+  const confirm = ok && step === 'confirm' && text !== null && local === null;
+  const resume = ok && text === null && r.allowance! > 0n && !wrong;
+  const ready = r?.allowance! < claimable ? r?.allowance! : claimable; // what an approval already on the chain covers
+  const choose = (x: bigint) => {
+    setText(formatUnits(x, 18));
+    onStep('confirm');
+  };
 
-  return (
-    <div className="flow">
-      <div className="flow-main">
-        <div className="screen-head">
-          {ok && !atomic ? <StageTag stage={stage} detail={kind === 'claim' ? 'stage.two' : 'stage.one'} /> : <StageTag stage={stage} safe={atomic && ok ? 'safe.final' : stage === 'done' ? null : undefined} />}
-          <h1 ref={heading} className="screen-heading" tabIndex={-1}>
-            {tr(readOnly ? 'panel.headingReadOnly' : 'panel.heading')}
-          </h1>
-          {shownAlert && <ErrorAlert {...shownAlert} />}
-        </div>
-        {ok && (
-          <section className="steps-block">
-            <h2>{tr('steps.heading')}</h2>
-            <ol className="steps">
-              {atomic ? (
-                <li className="step is-current">
-                  {tr('steps.atomic')}
-                  {badge}
-                </li>
-              ) : (
-                <>
-                  <li className={claim.approveDone ? 'step is-done' : 'step is-current'}>
-                    {claim.approveDone ? (
-                      <>
-                        <span aria-hidden="true">✓</span> <span>{tr('steps.approveDone', { amount: shown })}</span>
-                      </>
-                    ) : (
-                      <>
-                        {tr('steps.approve', { amount: exact })}
-                        {badge}
-                      </>
-                    )}
-                  </li>
-                  <li className={claim.approveDone ? 'step is-current' : 'step'}>
-                    {tr('steps.migrate')}
-                    {claim.approveDone && badge}
-                  </li>
-                </>
-              )}
-            </ol>
-            <p className="note">{tr('steps.exactNote')}</p>
-          </section>
+  if (full)
+    return (
+      <div className="page">
+        <ModeBand mode="real" at={full.k === 'alreadyClaimed' ? 3 : 1} />
+        <ErrorAlert {...full} full />
+        {full.k === 'alreadyClaimed' && <AddToken />}
+        {(full.k === 'notEligible' || full.k === 'noOldBalance') && (
+          <button type="button" className="btn btn-secondary is-start" onClick={onLookup}>
+            {tr('panel.lookupAnother')}
+          </button>
         )}
-        <section className="card">
-          <div>
-            <p className="address-label">{tr(readOnly ? 'panel.addressLookup' : 'panel.address')}</p>
-            <p className="mono">{account}</p>
-            <p className="hint">{tr(readOnly ? 'panel.addressLookupHint' : 'panel.addressHint')}</p>
-          </div>
-          <p aria-live="polite">{e.state === 'loading' ? tr(e.step === 'shard' ? 'loading.shard' : 'loading.reads') : loading}</p>
-          {r && r.kind !== 'notEligible' && (
-            <>
-              <dl>
-                <dt>{tr('panel.cap', { N: BUILD.snapshotBlock })}</dt>
-                <dd>{amt(r.cap)}</dd>
-                <dt>{tr('panel.claimed')}</dt>
-                <dd>{amt(r.claimed)}</dd>
-                <dt>{tr('panel.oldBalance')}</dt>
-                <dd>{amt(r.oldBalance)}</dd>
-                <dt className="is-key">{tr('panel.claimable')}</dt>
-                <dd>
-                  <span className="amount-display">{amt(r.claimable)}</span> <span className="unit">WBX</span>
-                </dd>
-                {!readOnly && (
-                  <>
-                    <dt>{tr('panel.newBalance')}</dt>
-                    <dd>{amt(r.newBalance)}</dd>
-                  </>
-                )}
-              </dl>
-              {r.kind === 'ok' && <p className="hint">{tr('panel.sameAmount')}</p>}
-              {r.shortfall && <p className="note">{tr('panel.shortfall')}</p>}
-              {ok && (
-                <div className="field">
-                  <label htmlFor={id}>{tr('amount.label')}</label>
-                  <div className="amount-row">
-                    <input
-                      id={id}
-                      type="text"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={value}
-                      onChange={(ev) => setText(ev.target.value)}
-                      aria-invalid={field !== null}
-                      aria-describedby={field ? `${id}-hint ${id}-error` : `${id}-hint`}
-                    />
-                    <button type="button" className="btn btn-secondary" aria-label={tr('amount.maxAria')} disabled={wrong} onClick={() => setText(null)}>
-                      {tr('amount.max')}
-                    </button>
-                  </div>
-                  {field && (
-                    <p className="field-error" id={`${id}-error`}>
-                      {tr(field, { claimable: amt(claimable) })}
-                    </p>
-                  )}
-                  <p className="hint" id={`${id}-hint`}>
-                    {tr('amount.partial')}
-                  </p>
-                </div>
-              )}
-              {r.kind === 'ok' && <p className="safe safe-read">{tr('proof.ok')}</p>}
-            </>
-          )}
-          {readOnly && r?.kind === 'ok' && (
-            <Callout tone="info" title={tr('connect.heading')}>
-              <p>{`${tr('connect.hint')} ${tr('connect.review')}`}</p>
-            </Callout>
-          )}
-          {readOnly && (
-            <div className="actions">
-              {r?.kind === 'ok' && (
-                <button type="button" className="btn btn-primary" onClick={onConnect}>
-                  {tr('cta.readOnly')}
-                </button>
-              )}
-              <button type="button" className="link" onClick={onBack}>
-                {tr('panel.lookupAnother')}
-              </button>
-            </div>
-          )}
-        </section>
-        {ok && (
-          <>
-            {calm ? (
-              <Callout tone="ok" title={tr('calm.title')}>
-                <p>{tr('calm.body', { amount: exact })}</p>
-              </Callout>
-            ) : (
-              amount !== null && (
-                <section className="card">
-                  <h2>{tr('balances.heading')}</h2>
-                  {/* An `ok` result always carries both balances (eligibility.ts). */}
-                  <div className="balances">
-                    <div className="panel">
-                      <strong>{tr('balances.old')}</strong>
-                      <span className="amount-display">{`${amt(r.oldBalance)} → ${amt(r.oldBalance! - amount)}`}</span>
-                      <span className="hint">{tr('balances.oldNote')}</span>
-                    </div>
-                    <Icon name="arrow" size={32} />
-                    <div className="panel balance-new">
-                      <strong>{tr('balances.new')}</strong>
-                      <span className="amount-display">{`${amt(r.newBalance)} → ${amt(r.newBalance! + amount)}`}</span>
-                      <span className="hint">{tr('balances.newNote')}</span>
-                    </div>
-                  </div>
-                </section>
-              )
-            )}
-            {/* What the wallet will show for the next request (type, exact amount, the Migrator in full, the
-                estimated fee), above the irreversible summary and the button, to compare on the wallet or device screen. */}
-            <WalletPreview
-              account={account}
-              kind={kind}
-              amount={amount}
-              exact={exact}
-              leaf={leaf}
-              enabled={!wrong && local === null}
-              wallet={wallet}
-              onWallet={onWallet}
-              checks={checks}
-              onCheck={toggle}
-            />
-            <section className={calm ? 'send' : 'send final'}>
-              {!calm && (
-                <>
-                  <p className="summary">{tr('confirm.migrate', { amount: exact, address: account })}</p>
-                  <label className="check">
-                    <input type="checkbox" checked={ack === exact} onChange={() => setAck(ack === exact ? null : exact)} />
-                    <strong>{tr('gate.ack')}</strong>
-                  </label>
-                </>
-              )}
-              <button type="button" className="btn btn-primary btn-send" disabled={claim.phase !== 'ready' || wrong || local !== null || !open} aria-describedby={`${id}-gate`} onClick={claim.send}>
-                {loading || tr(atomic ? 'cta.atomic' : claim.step === 'approve' ? 'cta.approve' : 'cta.migrate', { amount: shown })}
-              </button>
-              <p className="hint" id={`${id}-gate`} aria-live="polite">
-                {claim.phase === 'signing' ? tr(kind === 'claim' ? 'sign.migrate' : 'sign.approve') : left > 0 ? tr('gate.left', { n: String(left) }) : open ? tr('gate.ready') : ''}
-              </p>
-            </section>
-          </>
-        )}
+        {r && <Balances account={account} r={r} mine />}
       </div>
-      <aside className="flow-side">
-        <Journey stage={stage} prepared={prepared} onRehearse={onRehearse && (() => onRehearse(kind === 'claim' ? 'claim' : 'approve'))} />
-        {ok && kind === 'claim' && (
-          <div className="panel">
-            <strong>{tr('pause.title')}</strong>
-            <p className="hint">{tr('pause.body')}</p>
+    );
+  return (
+    <div className="page">
+      <ModeBand mode="real" at={(confirm && kind === 'claim') || resume ? 2 : 1} />
+      {resume ? (
+        <>
+          <div className="screen-head">
+            <span className="safe safe-read">{tr('resume.chip')}</span>
+            <h1 className="screen-heading" tabIndex={-1}>
+              {tr('resume.heading', { amount: amt(ready) })}
+            </h1>
+            <p className="lead">{tr('resume.body')}</p>
           </div>
-        )}
-        {!readOnly && <NeverAsks />}
-      </aside>
+          <div className="actions">
+            <button type="button" className="btn btn-primary btn-send" onClick={() => choose(ready)}>
+              {tr('next.cta')}
+            </button>
+            <button type="button" className="link" onClick={() => setText(formatUnits(claimable, 18))}>
+              {tr('resume.other')}
+            </button>
+          </div>
+          <details className="accordion">
+            <summary>{tr('err.more')}</summary>
+            <div>
+              <p>{tr('resume.more')}</p>
+            </div>
+          </details>
+        </>
+      ) : !confirm ? (
+        <>
+          <div className="screen-head">
+            <h1 className="screen-heading" tabIndex={-1}>
+              {ok ? tr('panel.canMigrate', { amount: amt(claimable) }) : tr('panel.heading')}
+            </h1>
+            <p aria-live="polite">{e.state === 'loading' ? tr(e.step === 'shard' ? 'loading.shard' : 'loading.reads') : ''}</p>
+            {ok && (
+              <p className="lead" id={`${id}-hint`}>
+                {tr('amount.partial')}
+              </p>
+            )}
+            {r?.shortfall && <p className="note">{tr('panel.shortfall')}</p>}
+          </div>
+          {ok && (
+            <section className="card">
+              <div className="field">
+                <label htmlFor={id}>{tr('amount.label')}</label>
+                <div className="amount-row">
+                  <input
+                    id={id}
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={value}
+                    onChange={(ev) => setText(ev.target.value)}
+                    aria-invalid={field !== null}
+                    aria-describedby={field ? `${id}-hint ${id}-error` : `${id}-hint`}
+                  />
+                  <button type="button" className="btn btn-secondary" aria-label={tr('amount.maxAria')} disabled={wrong} onClick={() => setText(formatUnits(claimable, 18))}>
+                    {tr('amount.max')}
+                  </button>
+                </div>
+                {field && (
+                  <p className="field-error" id={`${id}-error`}>
+                    {tr(field, { claimable: amt(claimable) })}
+                  </p>
+                )}
+              </div>
+              <p>{tr('panel.sameAmount')}</p>
+            </section>
+          )}
+          {r && <Balances account={account} r={r} mine />}
+          {ok && (
+            <section className="send">
+              {inline && <ErrorAlert {...inline} />}
+              <button type="button" className="btn btn-primary btn-send" disabled={wrong || field !== null} onClick={() => choose(amount!)}>
+                {tr('amount.next', { amount: shown })}
+              </button>
+              <p className="hint">{tr('amount.nextHint')}</p>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="screen-head">
+            <button type="button" className="link" disabled={pending} onClick={() => onStep('amount')}>
+              ← {tr('amount.change')}
+            </button>
+            <p className="eyebrow">{tr(kind === 'claim' ? 'stage.two' : atomic ? 'stage.only' : 'stage.one')}</p>
+            <h1 className="screen-heading" tabIndex={-1}>
+              {tr(atomic ? 'cta.atomic' : kind === 'claim' ? 'cta.migrate' : 'cta.approve', { amount: shown })}
+            </h1>
+            {kind !== 'claim' && <p className="lead">{atomic ? tr('steps.atomic') : tr('calm.body', { amount: exact })}</p>}
+          </div>
+          {kind !== 'approve' && (
+            <section className="balances" aria-label={tr('balances.heading')}>
+              {/* An `ok` result always carries both balances (eligibility.ts). */}
+              <div className="panel">
+                <strong>{tr('balances.old')}</strong>
+                <span className="amount-display">{`${amt(r.oldBalance)} → ${amt(r.oldBalance! - amount!)}`}</span>
+                <span className="hint">{tr('balances.oldNote')}</span>
+              </div>
+              <Icon name="arrow" size={32} />
+              <div className="panel balance-new">
+                <strong>{tr('balances.new')}</strong>
+                <span className="amount-display">{`${amt(r.newBalance)} → ${amt(r.newBalance! + amount!)}`}</span>
+                <span className="hint">{tr('balances.newNote')}</span>
+              </div>
+            </section>
+          )}
+          <WalletPreview account={account} kind={kind} amount={amount!} exact={exact} leaf={leaf} enabled={!wrong} wallet={wallet} onWallet={onWallet} checks={checks} onCheck={toggle} />
+          <section className={kind === 'approve' ? 'send' : 'send final'}>
+            {kind !== 'approve' && (
+              <>
+                <p className="summary">{tr('confirm.migrate', { amount: exact, address: account })}</p>
+                <label className="check">
+                  <input type="checkbox" checked={ack === exact} onChange={() => setAck(ack === exact ? null : exact)} />
+                  <strong>{tr('gate.ack')}</strong>
+                </label>
+              </>
+            )}
+            {inline && <ErrorAlert {...inline} />}
+            <button type="button" className="btn btn-primary btn-send" disabled={claim.phase !== 'ready' || wrong || !open} aria-describedby={`${id}-gate`} onClick={claim.send}>
+              {loading || tr(atomic ? 'cta.atomic' : kind === 'claim' ? 'cta.migrate' : 'cta.approve', { amount: shown })}
+            </button>
+            <p className="hint" id={`${id}-gate`} aria-live="polite">
+              {claim.phase === 'signing' ? tr(kind === 'claim' ? 'sign.migrate' : 'sign.approve') : left > 0 ? tr('gate.left', { n: String(left) }) : open ? tr('gate.ready') : ''}
+            </p>
+          </section>
+        </>
+      )}
     </div>
   );
 }

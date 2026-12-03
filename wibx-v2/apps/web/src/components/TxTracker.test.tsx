@@ -80,6 +80,8 @@ const WBX = 10n ** 18n;
 const A: TxEntry = { step: 'approve', kind: 'tx', id: hash(1), amount: (1000n * WBX).toString(), at: Date.now() };
 const B: TxEntry = { step: 'claim', kind: 'tx', id: hash(2), amount: (1234n * WBX).toString(), at: Date.now() };
 const onBack = vi.fn();
+const onNext = vi.fn();
+const onOther = vi.fn();
 let changes: TxEntry[][] = [];
 let client: QueryClient;
 
@@ -95,7 +97,9 @@ function Host({ initial, resumed = false, connected = true }: { initial: TxEntry
         changes.push(e);
         setEntries(e);
       }}
+      onNext={onNext}
       onBack={onBack}
+      onOther={onOther}
     />
   );
 }
@@ -115,7 +119,10 @@ const settled = async (key: QueryKey) => {
   await act(async () => {});
 };
 const rows = () => [...document.querySelectorAll('ul[aria-live="polite"] > li')];
-const badges = () => [...document.querySelectorAll('li .badge')].map((b) => [b.className, b.textContent]);
+const title = () => screen.queryByRole('heading', { level: 1 })?.textContent;
+const lead = () => document.querySelector('.lead')?.textContent;
+const current = () => document.querySelector('.mode [aria-current="step"]')?.textContent;
+const badges = () => [...document.querySelectorAll('.tracking li .badge')].map((b) => [b.className, b.textContent]);
 // A status-1 receipt; with an entry it carries that step's effect log (approve: Approval, claim: Migrated).
 const effect = (e: TxEntry) => (e.step === 'approve' ? [approvalLog(MB, BigInt(e.amount))] : [migratedLog(MB, BigInt(e.amount), BigInt(e.amount))]);
 const ok = (id: Hex, e?: TxEntry, logs: RpcLog[] = e ? effect(e) : []): R => ({ isSuccess: true, data: { transactionHash: id, logs } });
@@ -132,7 +139,7 @@ afterEach(() => {
   h.watch = [];
   h.watchResult = true;
   changes = [];
-  onBack.mockClear();
+  [onBack, onNext, onOther].forEach((x) => x.mockClear());
 });
 
 test('TxTracker with one pending tx on 31337: Aprovação, Pendente na rede, Hash in mono, no explorer link, timeout 0', () => {
@@ -143,12 +150,12 @@ test('TxTracker with one pending tx on 31337: Aprovação, Pendente na rede, Has
       rows().length,
       rows()[0]?.querySelector('span')?.textContent,
       badges(),
-      document.querySelector('li .mono')?.textContent,
+      document.querySelector('.tracking li .mono')?.textContent,
       screen.queryByRole('link', { name: 'Ver no Etherscan' }),
       params(A.id as Hex)?.timeout,
-      screen.queryByText('Retomamos', { exact: false }),
+      document.querySelector('.note'),
     ]),
-  ).toBe(ser(['Acompanhamento', 1, 'Aprovação', [['badge badge-pending', '↻ Pendente na rede']], `Hash: ${A.id}`, null, 0, null]));
+  ).toBe(ser(['Aprovação enviada', 1, 'Aprovação', [['badge badge-pending', '↻ Pendente na rede']], `Hash: ${A.id}`, null, 0, null]));
 });
 
 test('TxTracker row: a status-1 receipt shows Confirmada and removes the entry from storage', async () => {
@@ -158,12 +165,12 @@ test('TxTracker row: a status-1 receipt shows Confirmada and removes the entry f
   expect(ser([badges(), rows().length])).toBe(ser([[['badge badge-confirmed', '✓ Confirmada']], 1]));
 });
 
-test('TxTracker row: a reverted receipt shows Falhou and the txReverted alert, whose Voltar ao painel calls onBack', async () => {
+test('TxTracker row: a reverted receipt shows Falhou and the txReverted alert, whose action calls onBack', async () => {
   run([A]);
   act(() => h.set(A.id, { isError: true, error: new Error('reverted') }));
   await waitFor(() => expect(ser(loadTx(BUILD.chainId, MB))).toBe('[]'));
   const alert = screen.queryByRole('alert');
-  const back = [...(alert?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Voltar ao painel');
+  const back = [...(alert?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Reler os saldos e tentar de novo');
   if (back) fireEvent.click(back);
   expect(ser([badges(), alert?.querySelector('.alert-title')?.textContent, onBack.mock.calls.length])).toBe(
     ser([[['badge badge-failed', '✕ Falhou']], 'A transação falhou na rede', 1]),
@@ -219,30 +226,53 @@ test('TxTracker shows the resumed note', () => {
   expect(screen.queryByText('Retomamos o acompanhamento de uma transação enviada antes de recarregar a página.')).not.toBeNull();
 });
 
-test('TxTracker after a confirmed approve alone shows Passo 1 de 2 concluído, whose primary goes back for step 2', async () => {
+test('TxTracker after a confirmed approve alone says half is done, whose primary goes on to confirmation 2', async () => {
   run([A]);
+  const before = [title(), current()];
   act(() => h.set(A.id, ok(A.id as Hex, A)));
-  await waitFor(() => expect(screen.queryByText('Passo 1 de 2 concluído')).not.toBeNull());
-  fireEvent.click(screen.queryByRole('button', { name: 'Continuar para o passo 2: migrar' })!);
-  expect(ser([screen.queryByText('Passo 1 de 2 concluído')?.closest('section')?.querySelector('button')?.className, onBack.mock.calls.length])).toBe(
-    ser(['btn btn-primary', 1]),
+  await waitFor(() => expect(title()).toBe('Metade feita. Falta migrar.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar para a confirmação 2' }));
+  expect(ser([before, current(), document.querySelector('.eyebrow')?.textContent, screen.queryByText('Quer parar aqui?') !== null, (document.querySelector('.tracking') as HTMLDetailsElement).open, onNext.mock.calls.length, onBack.mock.calls.length])).toBe(
+    ser([['Aprovação enviada', 'Aprovar'], 'Migrar', 'Confirmação 1 de 2 concluída', true, false, 1, 0]),
   );
 });
 
-test('TxTracker shows no step-2 card once the claim is also confirmed, nor without a connected wallet', async () => {
+test('TxTracker offers no confirmation 2 once the claim is also sent or confirmed, nor without a connected wallet', async () => {
+  const next = () => screen.queryByRole('button', { name: 'Continuar para a confirmação 2' });
   run([A, B]);
-  act(() => {
-    h.set(A.id, ok(A.id as Hex, A));
-    h.set(B.id, ok(B.id as Hex, B));
-  });
-  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
-  const withClaim = screen.queryByText('Passo 1 de 2 concluído');
+  act(() => h.set(A.id, ok(A.id as Hex, A)));
+  await waitFor(() => expect(badges()[0]?.[1]).toBe('✓ Confirmada'));
+  const sent = [title(), next()];
+  act(() => h.set(B.id, ok(B.id as Hex, B)));
+  await waitFor(() => expect(title()).toBe('Migração concluída'));
+  const withClaim = next();
   cleanup();
   localStorage.clear();
   run([A], { connected: false });
   act(() => h.set(A.id, ok(A.id as Hex, A)));
   await waitFor(() => expect(ser(loadTx(BUILD.chainId, MB))).toBe('[]'));
-  expect(ser([withClaim, screen.queryByText('Passo 1 de 2 concluído')])).toBe(ser([null, null]));
+  expect(ser([sent, withClaim, title(), next(), document.querySelector('.mode')])).toBe(ser([['Migração enviada', null], null, 'Acompanhamento', null, null]));
+});
+
+test('TxTracker: the title follows the latest transaction; the rows never remount', async () => {
+  run([A, B]);
+  const list = document.querySelector('.tracking');
+  const got = [[title(), lead()]];
+  act(() => params(B.id as Hex)?.onReplaced?.({ reason: 'repriced', transaction: { hash: hash(9) } }));
+  got.push([title(), lead()]);
+  act(() => h.set(hash(9), { isError: true, error: new Error('reverted') }));
+  await waitFor(() => expect(title()).toBe('Acompanhamento'));
+  got.push([lead(), screen.queryByRole('alert')?.querySelector('.alert-title')?.textContent]);
+  expect(ser([got, document.querySelector('.tracking') === list])).toBe(
+    ser([
+      [
+        ['Migração enviada', 'Agora é com a rede Ethereum. Esta página acompanha sozinha e avisa quando o WBX novo chegar.'],
+        ['A carteira substituiu esta transação', 'Estamos acompanhando a nova. Você não precisa fazer nada.'],
+        [undefined, 'A transação falhou na rede'],
+      ],
+      true,
+    ]),
+  );
 });
 
 test('TxTracker success: a confirmed claim shows Migração concluída; Adicionar WBX à carteira watches exactly BUILD.wbx and reports the result', async () => {
@@ -252,7 +282,7 @@ test('TxTracker success: a confirmed claim shows Migração concluída; Adiciona
     h.set(B.id, ok(B.id as Hex, B));
   });
   await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
-  const body = screen.queryByText('Migração concluída')?.closest('section')?.querySelector('p')?.textContent;
+  const body = lead();
   const msgs = [];
   for (const result of [true, false, new Error('nope')]) {
     h.watchResult = result;
@@ -271,28 +301,17 @@ test('TxTracker success: a confirmed claim shows Migração concluída; Adiciona
   );
 });
 
-test('TxTracker success card is a sibling section.card before the tracker card, titled by a level-2 Migração concluída, with the empty data-watch live region in the DOM', async () => {
+test('TxTracker success takes the screen: Pronto, level-1 Migração concluída, the records collapsed, the empty data-watch live region in the DOM', async () => {
   run([A, B]);
   act(() => {
     h.set(A.id, ok(A.id as Hex, A));
     h.set(B.id, ok(B.id as Hex, B));
   });
-  await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
-  const title = screen.queryByRole('heading', { level: 2, name: 'Migração concluída' });
-  const card = title?.parentElement;
+  await waitFor(() => expect(title()).toBe('Migração concluída'));
   const watch = document.querySelector('[data-watch]');
-  expect(
-    ser([
-      title !== null,
-      card?.tagName,
-      card?.className,
-      card?.parentElement?.closest('.card') === null,
-      card?.nextElementSibling?.querySelector('.screen-heading')?.textContent,
-      document.querySelectorAll('h3').length,
-      watch?.getAttribute('aria-live'),
-      watch?.matches(':empty'),
-    ]),
-  ).toBe(ser([true, 'SECTION', 'card success', true, 'Acompanhamento', 0, 'polite', true]));
+  expect(ser([current(), (document.querySelector('.tracking') as HTMLDetailsElement).open, rows().length, document.querySelectorAll('h3').length, watch?.getAttribute('aria-live'), watch?.matches(':empty')])).toBe(
+    ser(['Pronto', false, 2, 0, 'polite', true]),
+  );
 });
 
 test('TxTracker success shows the new token address in full with copy, the fake-token warning and the leftover approval read on-chain', async () => {
@@ -302,7 +321,7 @@ test('TxTracker success shows the new token address in full with copy, the fake-
     h.set(B.id, ok(B.id as Hex, B));
   });
   await waitFor(() => expect(screen.queryByText('0 WBX. O Migrator usou toda a aprovação: não sobrou nada aprovado.')).not.toBeNull());
-  const card = screen.queryByRole('heading', { level: 2, name: 'Migração concluída' })?.parentElement;
+  const card = document.querySelector('.page');
   const labels = [...(card?.querySelectorAll('.address-label') ?? [])].map((x) => [x.textContent, x.nextElementSibling?.textContent]);
   expect(
     ser([
@@ -351,14 +370,10 @@ test('TxTracker success without a connected wallet offers no add button; a confi
   expect(ser([noButton, screen.queryByText('Migração concluída')])).toBe(ser([null, null]));
 });
 
-test('TxTracker Voltar ao painel calls onBack, and autoFocus moves focus to the heading', () => {
-  saveTx(BUILD.chainId, MB, [A]);
-  renderWithWagmi(<TxTracker account={MB} entries={[A]} resumed={false} connected onChange={() => {}} onBack={onBack} autoFocus />, {
-    state: { root: BUILD.root },
-  });
-  const focused = [document.activeElement?.tagName, document.activeElement?.className, document.activeElement?.textContent];
-  fireEvent.click(screen.queryByRole('button', { name: 'Voltar ao painel' })!);
-  expect(ser([focused, onBack.mock.calls.length])).toBe(ser([['H1', 'screen-heading', 'Acompanhamento'], 1]));
+test('TxTracker Voltar aos saldos calls onBack', () => {
+  run([A]);
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar aos saldos' }));
+  expect(onBack.mock.calls.length).toBe(1);
 });
 
 // ---- calls rows (07-06) ----
@@ -370,7 +385,7 @@ const done = (status: 'success' | 'failure') => ({ isSuccess: true, data: { stat
 test('TxTracker calls row: one Aprovação e migração row, Pendente na rede, calls status waited with timeout 0 and no receipt wait or hash for the batch id', () => {
   run([C]);
   expect(
-    ser([rows().length, rows()[0]?.querySelector('span')?.textContent, badges(), cparams(C.id)?.timeout, params(C.id as Hex) === undefined, document.querySelector('li .mono')?.textContent ?? null]),
+    ser([rows().length, rows()[0]?.querySelector('span')?.textContent, badges(), cparams(C.id)?.timeout, params(C.id as Hex) === undefined, document.querySelector('.tracking li .mono')?.textContent ?? null]),
   ).toBe(ser([1, 'Aprovação e migração', [['badge badge-pending', '↻ Pendente na rede']], 0, true, null]));
 });
 
@@ -381,7 +396,7 @@ test('TxTracker calls row: success shows Confirmada with the last receipt hash (
     run([C]);
     act(() => h.set(C.id, done('success'), 'calls'));
     await waitFor(() => expect(screen.queryByText('Migração concluída')).not.toBeNull());
-    got.push([badges(), document.querySelector('li .mono')?.textContent ?? null, screen.queryByRole('link', { name: 'Ver no Etherscan' })?.getAttribute('href') ?? null, loadTx(BUILD.chainId, MB)]);
+    got.push([badges(), document.querySelector('.tracking li .mono')?.textContent ?? null, screen.queryByRole('link', { name: 'Ver no Etherscan' })?.getAttribute('href') ?? null, loadTx(BUILD.chainId, MB)]);
     cleanup();
   }
   const ok = [['badge badge-confirmed', '✓ Confirmada']];
@@ -434,10 +449,10 @@ test('TxTracker calls row whose wallet cannot answer: Confirmada only on a Migra
   const C4: TxEntry = { ...C, id: '0xbatch04', amount: W400 };
   for (const e of [C1, C3, C4]) h.calls[e.id] = { isError: true, error: new Error('wallet does not know this id') };
   const logs = [migratedLog(MB, 400n * WBX, 1000n * WBX), migratedLog(MB, 300n * WBX, 1100n * WBX), migratedLog(MB, 400n * WBX, 1100n * WBX, undefined, BUILD.wbx)];
-  run([C1, C3, C4], { state: { claimed: { [mb]: 1100n * WBX }, logs } });
-  await waitFor(() => expect(badges()[0]?.[1]).toBe('✓ Confirmada'));
-  expect(ser([badges(), screen.queryByText('Migração concluída')?.closest('section')?.querySelector('p')?.textContent])).toBe(
-    ser([[['badge badge-confirmed', '✓ Confirmada'], PENDING, PENDING], `400 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 400 WBX novo foram enviados para a sua carteira ${MB}.`]),
+  run([C3, C4, C1], { state: { claimed: { [mb]: 1100n * WBX }, logs } });
+  await waitFor(() => expect(badges()[2]?.[1]).toBe('✓ Confirmada'));
+  expect(ser([badges(), lead()])).toBe(
+    ser([[PENDING, PENDING, ['badge badge-confirmed', '✓ Confirmada']], `400 WBX antigo foram queimados, ou seja, destruídos para sempre: ninguém pode mais usá-los. No lugar deles, 400 WBX novo foram enviados para a sua carteira ${MB}.`]),
   );
 });
 
@@ -641,22 +656,11 @@ test('TxTracker Safe row: a reverted receipt while the Safe service read fails s
   expect(ser([badges(), screen.queryAllByRole('alert').map((a) => a.querySelector('.alert-title')?.textContent)])).toBe(ser([FAILED, ['A transação falhou na rede']]));
 });
 
-test('TxTracker: the rail opens the rehearsal at the tracked request; another wallet is offered only after the migration', async () => {
-  const onRehearse = vi.fn();
-  const onOther = vi.fn();
-  const show = (entries: TxEntry[]) =>
-    renderWithWagmi(<TxTracker account={MB} entries={entries} resumed={false} connected onChange={() => {}} onBack={onBack} onOther={onOther} onRehearse={onRehearse} />, {
-      state: { root: BUILD.root, old: { [mb]: 5000n * WBX } },
-      files: { '/proofs/8c.json': SHARD_8C },
-    });
-  show([A]);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
+test('TxTracker: another wallet is offered only after the migration', async () => {
+  run([B]);
   const before = screen.queryByText('Tem outra carteira com WBX antigo?');
-  cleanup();
-  show([A, B]);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver este passo no ensaio' }));
   act(() => h.set(B.id, ok(B.id as Hex, B)));
   await waitFor(() => expect(screen.queryByText('Tem outra carteira com WBX antigo?')).not.toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Consultar outro endereço' }));
-  expect(ser([before, onRehearse.mock.calls, onOther.mock.calls.length])).toBe(ser([null, [['approve'], ['claim']], 1]));
+  expect(ser([before, onOther.mock.calls.length])).toBe(ser([null, 1]));
 });

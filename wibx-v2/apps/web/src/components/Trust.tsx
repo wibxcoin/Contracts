@@ -3,9 +3,9 @@
 // SiteBar: the official address and the address-bar check, on top of every page.
 // BookmarkInvite: shown until dismissed; the dismissal is kept in localStorage (a private window that refuses
 // storage simply shows it again).
-// NeverAsks: always visible. Glossary: collapsed by default. Footer: the verbatim disclaimer.
+// NeverAsks: at the gate and in Help. Glossary: collapsed by default. Footer: the never-asks line and the verbatim disclaimer.
 import { useId, useState } from 'react';
-import { REHEARSAL_PATH, VERIFY_PATH } from '../site.ts';
+import { REHEARSAL_PATH, SITE_SUFFIX, VERIFY_PATH } from '../site.ts';
 import { useT, type Key } from '../i18n.ts';
 import { Icon } from './ui.tsx';
 
@@ -14,7 +14,9 @@ export function SiteBar() {
   return (
     <p className="site-id">
       <Icon name="lock" size={16} />
-      <span>{tr('site.here')}</span>
+      <span>
+        {tr('site.here')} <strong className="site-suffix">{SITE_SUFFIX}</strong> <strong>{tr('site.always')}</strong>
+      </span>
     </p>
   );
 }
@@ -105,6 +107,7 @@ export function Footer({ links = [] }: { links?: ('home' | 'verify' | 'guide')[]
   const href = { home: '/', verify: VERIFY_PATH, guide: REHEARSAL_PATH } as const;
   return (
     <footer className="site-footer">
+      <p className="footer-never">{tr('footer.never')}</p>
       {links.length > 0 && (
         <nav>
           {links.map((l) => (

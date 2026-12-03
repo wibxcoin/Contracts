@@ -8,7 +8,7 @@ import { ErrorAlert } from './ErrorAlert.tsx';
 afterEach(cleanup);
 
 const VARS = { N: '26438039', date: 'D', remaining: '1', cap: '2', network: 'Ethereum', allowance: '3', amount: '4', reason: 'R' };
-const WITH_ACTION = ['wrongNetwork', 'allowanceLow', 'shardFailed', 'rpcFailed', 'txReverted', 'safeServiceFailed'];
+const WITH_ACTION = ['wrongNetwork', 'disconnected', 'allowanceLow', 'shardFailed', 'rpcFailed', 'txReverted', 'safeServiceFailed'];
 
 const inLang = (lang: Lang, ui: ReactNode) => render(<LangContext.Provider value={lang}>{ui}</LangContext.Provider>);
 
@@ -86,4 +86,22 @@ test('ErrorAlert links the official-channels page for the texts that mention the
   // Every text that sends the user to the official channels has that link.
   const mention = ERROR_KEYS.filter((k) => /canais oficiais/.test(t('pt-BR', `err.${k}.body`)));
   expect(ser(mention)).toBe(ser(['blocked', 'rootMismatch']));
+});
+
+test('ErrorAlert says first what happened to the WBX; red is only for the security block; full makes the title the h1', () => {
+  const got = ERROR_KEYS.map((k) => {
+    const { unmount } = render(<ErrorAlert k={k} vars={VARS} full={k === 'blocked'} />);
+    const a = screen.getByRole('alert');
+    const r = [k, a.firstElementChild?.textContent, a.classList.contains('is-stop'), a.querySelector('h1') !== null];
+    unmount();
+    return r;
+  });
+  const chips: Record<string, string> = {
+    alreadyClaimed: 'Tudo certo',
+    allowanceLow: 'Aprovação feita, WBX não migrado',
+    txReverted: 'Nenhum WBX foi migrado',
+    safeServiceFailed: 'Na fila do Safe',
+    rootMismatch: 'Envio bloqueado por segurança',
+  };
+  expect(got).toEqual(ERROR_KEYS.map((k) => [k, chips[k] ?? 'Nada foi enviado', k === 'rootMismatch', k === 'blocked']));
 });

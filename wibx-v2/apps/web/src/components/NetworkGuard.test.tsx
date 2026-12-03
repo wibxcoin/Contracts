@@ -43,7 +43,7 @@ test('NetworkGuard on the wrong chain shows Rede errada with the 31337 body and 
   renderWithWagmi(<NetworkGuard />, { state: STATE, connected: MB, chains: ON_MAINNET });
   await waitFor(() => expect(title()).toBe('Rede errada'));
   expect(screen.queryByRole('alert')?.textContent).toBe(
-    'Rede erradaSua carteira está conectada a outra rede. A migração só funciona na rede de teste local (chain 31337).O que isso quer dizer?Rede é a blockchain que a carteira está usando. A mesma carteira pode usar várias redes, e o WBX desta migração existe só na rede de teste local (chain 31337). O botão abaixo pede à carteira para trocar de rede; nada é enviado.Trocar para rede de teste local (chain 31337)',
+    'Nada foi enviadoRede erradaSua carteira está conectada a outra rede. A migração só funciona na rede de teste local (chain 31337).Trocar para rede de teste local (chain 31337)O que isso quer dizer?Rede é a blockchain que a carteira está usando. A mesma carteira pode usar várias redes, e o WBX desta migração existe só na rede de teste local (chain 31337). O botão abaixo pede à carteira para trocar de rede; nada é enviado.',
   );
 });
 

@@ -9,7 +9,7 @@ import { fillSite } from './src/site.ts';
 
 // Repo root: two levels above this config's own directory.
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
-// The wallet and page screens of the rehearsal, served at /guia/img/ and copied into dist/guia/img/.
+// The wallet screens of the training, served at /guia/img/ and copied into dist/guia/img/.
 const guide = resolve(root, 'docs/guia-migracao/img');
 const types: Record<string, string> = { '.png': 'image/png', '.svg': 'image/svg+xml' };
 // The share image (og:image), part of the build like everything else (no external asset).

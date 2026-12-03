@@ -1,109 +1,164 @@
-// The rehearsal's content: one list of steps per wallet, with every screen. MetaMask walks the page and its own windows;
-// a Ledger or Trezor list is what happens on that device (the page and MetaMask parts are the MetaMask list). The device
-// screens are in English, so `screen` (their own words) is the alt text in both languages.
+// The training's content: the moments of the real migration, per wallet model. A device shows its own screens; the
+// MetaMask window of that moment is the collapsed `metamask`. The device screens are in English, so `screen` (their own
+// words) is the alt text in both languages; the MetaMask ones are described by MM_ALT. `compare` marks the screens the
+// person compares with the page: the real confirmations show only those (compareShots).
 import type { Key } from './i18n.ts';
-import type { SafeKey } from './components/ui.tsx';
 import type { WalletId } from './wallets.ts';
 
 export type Request = 'approve' | 'claim';
-type Note = readonly [tone: 'info' | 'ok' | 'warn', title: Key, body: Key];
-type DeviceShot = readonly [file: string, screen: string, caption: Key];
-export type Step = {
-  title: Key;
-  safe: SafeKey;
-  request?: Request; // the wallet request this step rehearses: "Ver este passo no ensaio" opens at the first one
-  body?: Key;
-  notes?: readonly Note[];
-  page?: readonly [file: string, alt: Key];
-  metamask?: readonly [file: string, alt: Key, vars?: Record<string, string>];
-  device?: readonly DeviceShot[];
+export type MomentId = 'prepare' | 'connect' | Request | 'see';
+type Note = readonly [title: Key, body: Key];
+export type Screen = readonly [file: string, screen: string, caption: Key, compare?: true];
+export type Moment = { id: MomentId; body: readonly Key[]; notes?: readonly Note[]; screens?: readonly Screen[]; metamask?: string };
+
+export const MM_ALT: Record<string, Key> = {
+  'metamask/conectar': 'mm.altConnect',
+  'metamask/aprovar': 'mm.altApprove',
+  'metamask/migrar': 'mm.altClaim',
+  'metamask/adicionar-token': 'mm.altAdd',
 };
 
-const MM = { wallet: 'MetaMask' };
-const ADDRESS: Note = ['ok', 'reh.check', 'reh.address'];
-const ZERO: Note = ['info', 'reh.normal', 'dev.zeroEth'];
+const ADDRESS: Note = ['reh.check', 'reh.address'];
+const ZERO: Note = ['reh.normal', 'dev.zeroEth'];
+const TO = 'the Migrator address';
 
-export const REHEARSAL: Record<WalletId, readonly Step[]> = {
+const connect = (body: Key): Moment => ({ id: 'connect', body: [body], metamask: 'metamask/conectar' });
+const see = (...body: Key[]): Moment => ({ id: 'see', body, metamask: 'metamask/adicionar-token' });
+
+export const REHEARSAL: Record<WalletId, readonly Moment[]> = {
   metamask: [
-    { title: 'reh.1.title', safe: 'safe.readOnly', body: 'reh.1.body', page: ['01-inicio', 'reh.1.alt'] },
-    { title: 'reh.2.title', safe: 'safe.readOnly', body: 'reh.2.body', notes: [['info', 'reh.normal', 'reh.2.normal']], metamask: ['conectar', 'reh.2.alt'] },
-    { title: 'reh.3.title', safe: 'safe.unsent', body: 'reh.3.body' },
-    { title: 'reh.4.title', safe: 'safe.unsigned', body: 'reh.4.body', notes: [['ok', 'reh.check', 'reh.4.check'], ['info', 'reh.normal', 'reh.4.normal']], page: ['02-painel-aprovar', 'reh.4.alt'] },
-    { title: 'reh.5.title', safe: 'safe.confirm', request: 'approve', notes: [['info', 'reh.normal', 'reh.5.normal'], ['ok', 'reh.check', 'reh.5.check'], ADDRESS], metamask: ['aprovar', 'preview.altApprove', MM] },
-    { title: 'reh.6.title', safe: 'safe.unsigned', body: 'reh.6.body', page: ['03-passo1-concluido', 'reh.6.alt'] },
-    { title: 'reh.7.title', safe: 'safe.unsigned', body: 'reh.7.body', notes: [['warn', 'reh.warn', 'reh.7.warn']], page: ['04-painel-migrar', 'reh.7.alt'] },
-    { title: 'reh.8.title', safe: 'safe.final', request: 'claim', notes: [['info', 'reh.normal', 'reh.8.normal'], ['ok', 'reh.check', 'reh.8.check'], ADDRESS], metamask: ['migrar', 'preview.altClaim', MM] },
-    { title: 'reh.9.title', safe: 'safe.confirm', body: 'reh.9.body', notes: [['ok', 'success.heading', 'reh.9.done']], page: ['05-concluido', 'reh.9.altPage'], metamask: ['adicionar-token', 'reh.9.alt'] },
+    { id: 'connect', body: ['mm.connect'], notes: [['reh.normal', 'mm.connectNormal']], screens: [['metamask/conectar', '', 'mm.capConnect']] },
+    { id: 'approve', body: ['train.approve'], notes: [['reh.normal', 'mm.approveNormal'], ['reh.check', 'mm.approveCheck'], ADDRESS], screens: [['metamask/aprovar', '', 'mm.capApprove', true]] },
+    { id: 'claim', body: ['train.claim', 'train.final'], notes: [['reh.normal', 'mm.claimNormal'], ['reh.check', 'mm.claimCheck'], ADDRESS], screens: [['metamask/migrar', '', 'mm.capClaim', true]] },
+    { id: 'see', body: ['mm.see'], screens: [['metamask/adicionar-token', '', 'mm.capAdd']] },
   ],
   'ledger-nano': [
-    { title: 'nano.1.title', safe: 'safe.unsigned', body: 'nano.1.body', device: [['01-home', 'Ethereum app is ready', 'cap.home']] },
     {
-      title: 'nano.2.title', safe: 'safe.unsigned', body: 'nano.2.body', notes: [['info', 'dev.why', 'nano.2.why']],
-      device: [['10-settings', 'App settings', 'cap.settings'], ['11-settings-blind-off', 'Blind signing Disabled', 'cap.off'], ['12-settings-blind-on', 'Blind signing Enabled', 'cap.on'], ['09-claim-blind-off', 'Blind signing must be enabled in settings', 'cap.forgot']],
+      id: 'prepare', body: ['nano.prepare'], notes: [['nano.blind', 'nano.blindBody'], ['dev.why', 'nano.why']],
+      screens: [
+        ['ledger-nano/01-home', 'Ethereum app is ready', 'cap.home'],
+        ['ledger-nano/10-settings', 'App settings', 'cap.settings'],
+        ['ledger-nano/11-settings-blind-off', 'Blind signing Disabled', 'cap.off'],
+        ['ledger-nano/12-settings-blind-on', 'Blind signing Enabled', 'cap.on'],
+        ['ledger-nano/09-claim-blind-off', 'Blind signing must be enabled in settings', 'cap.forgot'],
+      ],
     },
-    { title: 'nano.3.title', safe: 'safe.readOnly', body: 'nano.3.body' },
+    connect('ledger.connect'),
     {
-      title: 'nano.4.title', safe: 'safe.confirm', request: 'approve', body: 'nano.4.body', notes: [ADDRESS],
-      device: [['02-approve', 'Review transaction to approve ERC20 token', 'cap.start'], ['04-approve', 'Approve 1000 WBX', 'cap.amount'], ['05-approve', 'Approve to: the Migrator address', 'cap.address'], ['06-approve', 'Max fees', 'cap.fee'], ['07-approve', 'Sign transaction', 'cap.both']],
+      id: 'approve', body: ['nano.approve'], notes: [ADDRESS], metamask: 'metamask/aprovar',
+      screens: [
+        ['ledger-nano/02-approve', 'Review transaction to approve ERC20 token', 'cap.start'],
+        ['ledger-nano/04-approve', 'Approve 1000 WBX', 'cap.amount', true],
+        ['ledger-nano/05-approve', `Approve to: ${TO}`, 'cap.address', true],
+        ['ledger-nano/06-approve', 'Max fees', 'cap.fee'],
+        ['ledger-nano/07-approve', 'Sign transaction', 'cap.both'],
+      ],
     },
-    { title: 'nano.5.title', safe: 'safe.unsent', body: 'nano.5.body' },
     {
-      title: 'nano.6.title', safe: 'safe.final', request: 'claim', notes: [['info', 'reh.normal', 'nano.6.normal'], ADDRESS],
-      device: [['13-claim-warning', 'Blind signing ahead', 'cap.bothGo'], ['16-claim', 'To: the Migrator address', 'cap.address'], ['17-claim', 'Max fees', 'cap.fee'], ['18-claim', 'Tx hash', 'cap.hash'], ['20-claim', 'Accept risk and sign transaction', 'cap.both']],
+      id: 'claim', body: ['nano.claim', 'train.final'], notes: [['reh.normal', 'nano.normal'], ADDRESS], metamask: 'metamask/migrar',
+      screens: [
+        ['ledger-nano/13-claim-warning', 'Blind signing ahead', 'cap.bothGo'],
+        ['ledger-nano/16-claim', `To: ${TO}`, 'cap.address', true],
+        ['ledger-nano/17-claim', 'Max fees', 'cap.fee'],
+        ['ledger-nano/18-claim', 'Tx hash', 'cap.hash'],
+        ['ledger-nano/20-claim', 'Accept risk and sign transaction', 'cap.both'],
+      ],
     },
-    { title: 'dev.done.title', safe: 'safe.confirm', body: 'nano.7.body', notes: [['ok', 'success.heading', 'nano.7.done']] },
+    see('dev.see', 'nano.see'),
   ],
   'ledger-flex': [
     {
-      title: 'flex.1.title', safe: 'safe.unsigned', body: 'flex.1.body', notes: [['info', 'cap.forgot', 'flex.1.forgot']],
-      device: [['01-home', 'Ethereum app', 'cap.gear'], ['02-settings-blind-off', 'Blind signing off', 'cap.offTouch'], ['08-settings-blind-on', 'Blind signing on', 'cap.onTouch'], ['07-claim-blind-off', 'This transaction cannot be clear-signed', 'cap.forgot']],
+      id: 'prepare', body: ['flex.prepare'], notes: [['cap.forgot', 'flex.forgot']],
+      screens: [
+        ['ledger-flex/01-home', 'Ethereum app', 'cap.gear'],
+        ['ledger-flex/02-settings-blind-off', 'Blind signing off', 'cap.offTouch'],
+        ['ledger-flex/08-settings-blind-on', 'Blind signing on', 'cap.onTouch'],
+        ['ledger-flex/07-claim-blind-off', 'This transaction cannot be clear-signed', 'cap.forgot'],
+      ],
+    },
+    connect('ledger.connect'),
+    {
+      id: 'approve', body: ['flex.approve'], notes: [ADDRESS], metamask: 'metamask/aprovar',
+      screens: [
+        ['ledger-flex/03-approve', 'Review transaction', 'cap.swipe'],
+        ['ledger-flex/04-approve', `Approve 1000 WBX, Approve to: ${TO}`, 'cap.amountAddress', true],
+        ['ledger-flex/05-approve', 'Max fees', 'cap.fee'],
+        ['ledger-flex/06-approve', 'Hold to sign', 'cap.hold'],
+      ],
     },
     {
-      title: 'flex.2.title', safe: 'safe.confirm', request: 'approve', notes: [ADDRESS],
-      device: [['03-approve', 'Review transaction', 'cap.swipe'], ['04-approve', 'Approve 1000 WBX, Approve to: the Migrator address', 'cap.amountAddress'], ['05-approve', 'Max fees', 'cap.fee'], ['06-approve', 'Hold to sign', 'cap.hold']],
+      id: 'claim', body: ['flex.claim', 'train.final'], notes: [['reh.warn', 'flex.warn'], ADDRESS], metamask: 'metamask/migrar',
+      screens: [
+        ['ledger-flex/09-claim-warning', 'Blind signing ahead', 'cap.accept'],
+        ['ledger-flex/11-claim', `To: ${TO}`, 'cap.address', true],
+        ['ledger-flex/12-claim', 'Transaction hash', 'cap.hash'],
+        ['ledger-flex/13-claim', 'Hold to sign', 'cap.hold'],
+      ],
     },
-    { title: 'flex.3.title', safe: 'safe.unsent', request: 'claim', notes: [['warn', 'reh.warn', 'flex.3.warn']], device: [['09-claim-warning', 'Blind signing ahead', 'cap.accept']] },
-    {
-      title: 'flex.4.title', safe: 'safe.final', request: 'claim', notes: [ADDRESS],
-      device: [['11-claim', 'To: the Migrator address', 'cap.address'], ['12-claim', 'Transaction hash', 'cap.hash'], ['13-claim', 'Hold to sign', 'cap.hold']],
-    },
-    { title: 'dev.done.title', safe: 'safe.confirm', notes: [['ok', 'success.heading', 'flex.5.done']] },
+    see('dev.see', 'flex.see'),
   ],
   'trezor-safe3': [
+    connect('trezor.connect'),
     {
-      title: 'trezor.approve', safe: 'safe.confirm', request: 'approve', body: 'safe3.setup', notes: [ADDRESS],
-      device: [['aprovar-1', 'Token approval', 'cap.start'], ['aprovar-2-endereco', 'Approve to: the Migrator address', 'cap.address'], ['aprovar-3-valor', 'Amount allowance', 'cap.amount'], ['aprovar-5-segure', 'Summary, hold to confirm', 'cap.holdButton']],
+      id: 'approve', body: ['safe3.approve'], notes: [ADDRESS], metamask: 'metamask/aprovar',
+      screens: [
+        ['trezor-safe3/aprovar-1', 'Token approval', 'cap.start'],
+        ['trezor-safe3/aprovar-2-endereco', `Approve to: ${TO}`, 'cap.address', true],
+        ['trezor-safe3/aprovar-3-valor', 'Amount allowance', 'cap.amount', true],
+        ['trezor-safe3/aprovar-5-segure', 'Summary, hold to confirm', 'cap.holdButton'],
+      ],
     },
     {
-      title: 'safe3.2.title', safe: 'safe.unsent', request: 'claim', body: 'safe3.2.body', notes: [['info', 'reh.normal', 'safe3.2.normal']],
-      device: [['migrar-1-dados', 'Data 36 / 580 bytes', 'cap.dataFirst'], ['migrar-2-dados-fim', 'Data 580 / 580 bytes', 'cap.dataLast']],
+      id: 'claim', body: ['safe3.claim', 'train.final'], notes: [['reh.normal', 'safe3.normal'], ZERO, ADDRESS], metamask: 'metamask/migrar',
+      screens: [
+        ['trezor-safe3/migrar-1-dados', 'Data 36 / 580 bytes', 'cap.dataFirst'],
+        ['trezor-safe3/migrar-2-dados-fim', 'Data 580 / 580 bytes', 'cap.dataLast'],
+        ['trezor-safe3/migrar-3-contrato', `Contract address: ${TO}`, 'cap.address', true],
+        ['trezor-safe3/migrar-4-valor', 'Amount 0 Wei ETH', 'cap.holdButton'],
+      ],
     },
-    { title: 'safe3.3.title', safe: 'safe.final', request: 'claim', notes: [ZERO, ADDRESS], device: [['migrar-3-contrato', 'Contract address: the Migrator address', 'cap.address'], ['migrar-4-valor', 'Amount 0 Wei ETH', 'cap.holdButton']] },
-    { title: 'dev.done.title', safe: 'safe.confirm', notes: [['ok', 'success.heading', 'trezor.done']] },
+    see('dev.see'),
   ],
   'trezor-safe5': [
+    connect('trezor.connect'),
     {
-      title: 'trezor.approve', safe: 'safe.confirm', request: 'approve', body: 'safe5.setup', notes: [ADDRESS],
-      device: [['aprovar-1', 'Token approval', 'cap.start'], ['aprovar-2-endereco', 'Approve to: the Migrator address', 'cap.address'], ['aprovar-3-valor', 'Amount allowance', 'cap.amount'], ['aprovar-4-taxa', 'Summary', 'cap.holdSign']],
+      id: 'approve', body: ['safe5.approve'], notes: [ADDRESS], metamask: 'metamask/aprovar',
+      screens: [
+        ['trezor-safe5/aprovar-1', 'Token approval', 'cap.start'],
+        ['trezor-safe5/aprovar-2-endereco', `Approve to: ${TO}`, 'cap.address', true],
+        ['trezor-safe5/aprovar-3-valor', 'Amount allowance', 'cap.amount', true],
+        ['trezor-safe5/aprovar-4-taxa', 'Summary', 'cap.holdSign'],
+      ],
     },
     {
-      title: 'safe5.2.title', safe: 'safe.final', request: 'claim', notes: [ZERO, ADDRESS],
-      device: [['migrar-1-dados', 'Data, 580 bytes', 'cap.dataTap'], ['migrar-2-contrato', 'Contract address: the Migrator address', 'cap.address'], ['migrar-3-valor', 'Amount 0 Wei ETH', 'cap.holdSign'], ['assinado', 'Transaction signed', 'cap.signed']],
+      id: 'claim', body: ['safe5.claim', 'train.final'], notes: [ZERO, ADDRESS], metamask: 'metamask/migrar',
+      screens: [
+        ['trezor-safe5/migrar-1-dados', 'Data, 580 bytes', 'cap.dataTap'],
+        ['trezor-safe5/migrar-2-contrato', `Contract address: ${TO}`, 'cap.address', true],
+        ['trezor-safe5/migrar-3-valor', 'Amount 0 Wei ETH', 'cap.holdSign'],
+        ['trezor-safe5/assinado', 'Transaction signed', 'cap.signed'],
+      ],
     },
-    { title: 'dev.done.title', safe: 'safe.confirm', notes: [['ok', 'success.heading', 'trezor.done']] },
+    see('dev.see'),
+  ],
+  other: [
+    { id: 'connect', body: ['other.connect'], notes: [['reh.normal', 'other.connectNormal']] },
+    { id: 'approve', body: ['train.approve'], notes: [['reh.normal', 'other.approveNormal'], ['reh.check', 'other.approveCheck'], ADDRESS] },
+    { id: 'claim', body: ['train.claim', 'train.final'], notes: [['reh.normal', 'other.claimNormal'], ADDRESS] },
+    { id: 'see', body: ['dev.see', 'other.see'], notes: [['reh.check', 'other.seeCheck']] },
   ],
 };
 
-// Where the rehearsal opens for a wallet: at its first step of that request, else at the beginning.
-export const stepAt = (wallet: WalletId, request?: Request) => (request ? REHEARSAL[wallet].findIndex((s) => s.request === request) : 0);
+export const compareShots = (wallet: WalletId, request: Request): readonly Screen[] =>
+  REHEARSAL[wallet].find((m) => m.id === request)!.screens?.filter((s) => s[3]) ?? [];
 
-// "Se algo der errado": [question, answer].
+// Help, "Algo deu errado": [question, answer].
 export const TROUBLE: readonly (readonly [Key, Key])[] = [
   ['err.rejected.title', 'err.rejected.body'],
+  ['trouble.closed', 'trouble.closedBody'],
   ['trouble.eth', 'trouble.ethBody'],
   ['err.disconnected.title', 'trouble.disconnectedBody'],
   ['err.wrongNetwork.title', 'trouble.networkBody'],
   ['trouble.blind', 'trouble.blindBody'],
-  ['trouble.closed', 'trouble.closedBody'],
   ['trouble.missing', 'trouble.missingBody'],
 ];

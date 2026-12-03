@@ -1,8 +1,9 @@
-// Before each wallet request, what the wallet will show in plain words: the request type (approval, the
-// migration's contract interaction, or both in one atomic request), the exact amount, the Migrator in full (copy +
-// Etherscan) and the estimated network fee in ETH with who receives it. Display only: the request itself is built by
-// claim.ts. `checks`/`onCheck` (approve and atomic requests) add the three "Vou conferir" boxes that unlock the primary in
-// ClaimPanel. The tabs show the real wallet screen (test values) next to the data. No "check the first and last characters" advice anywhere: lookalike addresses match those.
+// Before each wallet request, what the wallet will show in plain words: the request type (approval, the migration's
+// contract interaction, or both in one atomic request), the exact amount, the Migrator in full (copy + Etherscan) and the
+// estimated network fee in ETH with who receives it. Display only: the request itself is built by claim.ts.
+// `checks`/`onCheck` (approve and atomic requests) add the three "Vou conferir" boxes that unlock the primary in
+// ClaimPanel. Beside them, only the screens of the chosen wallet that the person compares (test values). No "check the
+// first and last characters" advice anywhere: lookalike addresses match those.
 import { useContext, type ReactNode } from 'react';
 import type { Address } from 'viem';
 import { BUILD } from '../build.ts';
@@ -10,10 +11,12 @@ import type { Leaf } from '../eligibility.ts';
 import { useFeeEstimate, type FeeKind } from '../fee.ts';
 import { formatEth } from '../format.ts';
 import { LangContext, useT } from '../i18n.ts';
-import { walletOf, type WalletId } from '../wallets.ts';
+import { compareShots } from '../rehearsal.ts';
+import { isDevice, walletName, type WalletId } from '../wallets.ts';
 import { Value } from './Address.tsx';
-import { Shot, WalletTabs } from './Rehearsal.tsx';
+import { Shots } from './Training.tsx';
 import { Callout } from './ui.tsx';
+import { WalletSwitch } from './WalletChoice.tsx';
 
 const TYPE = { approve: 'preview.typeApprove', claim: 'preview.typeClaim', atomic: 'preview.typeAtomic' } as const;
 
@@ -24,7 +27,7 @@ export type GateKey = (typeof GATE)[number];
 export function WalletPreview({ account, kind, amount, exact, leaf, enabled, wallet, onWallet, checks, onCheck }: {
   account: Address;
   kind: FeeKind;
-  amount: bigint | null;
+  amount: bigint;
   exact: string; // the exact amount, formatted
   leaf: Leaf;
   enabled: boolean;
@@ -36,9 +39,9 @@ export function WalletPreview({ account, kind, amount, exact, leaf, enabled, wal
   const tr = useT();
   const lang = useContext(LangContext);
   const fee = useFeeEstimate({ account, kind, amount, leaf, enabled });
-  const feeText = fee.isSuccess ? tr('fee.value', { fee: formatEth(fee.data, lang) }) : fee.isError || !enabled || amount === null ? tr('fee.unavailable') : tr('fee.loading');
-  const w = walletOf(wallet);
-  const name = w.brand === 'MetaMask' ? w.brand : `${w.brand} ${w.model}`;
+  const feeText = fee.isSuccess ? tr('fee.value', { fee: formatEth(fee.data, lang) }) : fee.isError || !enabled ? tr('fee.unavailable') : tr('fee.loading');
+  // No wallet screen exists for the atomic request, nor for other wallets: nothing to compare with.
+  const shots = kind === 'atomic' ? [] : compareShots(wallet, kind);
   const row = (k: GateKey, value: ReactNode) => (
     <div className="preview-row">
       <dt>{tr(k)}</dt>
@@ -57,8 +60,7 @@ export function WalletPreview({ account, kind, amount, exact, leaf, enabled, wal
     <section className="preview" aria-label={tr('preview.heading')}>
       <div className="stack">
         <h2>{tr('preview.heading')}</h2>
-        <p className="hint">{tr('preview.intro')}</p>
-        {kind !== 'atomic' && <WalletTabs label={tr('wallet.group')} wallet={wallet} onWallet={onWallet} />}
+        <p>{tr('preview.intro')}</p>
       </div>
       <div className="two-up">
         <dl>
@@ -77,31 +79,38 @@ export function WalletPreview({ account, kind, amount, exact, leaf, enabled, wal
               <p className="hint">{tr('preview.contractHint')}</p>
             </>,
           )}
-          <div className="preview-row">
-            <dt>{tr('info.network')}</dt>
-            <dd>{tr(`network.${BUILD.chainId}`)}</dd>
-            <dt>{tr('fee.label')}</dt>
-            <dd aria-live="polite">
-              <p>{feeText}</p>
-              <p className="hint">{tr('fee.note')}</p>
-            </dd>
-          </div>
         </dl>
-        {/* No wallet screen exists for the atomic request: nothing to compare with. */}
         {kind !== 'atomic' && (
-          <div className="shots">
-            <Shot
-              src={w[kind]}
-              kind={w.brand !== 'MetaMask' ? 'device' : undefined}
-              alt={tr(kind === 'approve' ? 'preview.altApprove' : 'preview.altClaim', { wallet: name })}
-              caption={w.brand !== 'MetaMask' ? tr('preview.shotDevice', { wallet: name }) : tr(kind === 'approve' ? 'preview.shotMetaMaskApprove' : 'preview.shotMetaMaskClaim')}
-            />
-            <Callout tone="info" icon={w.id === 'metamask' ? 'info' : 'device'} title={tr(w.id === 'metamask' ? 'reh.normal' : 'reh.device')}>
-              <p>{w.id === 'metamask' ? tr(kind === 'approve' ? 'reh.5.normal' : 'reh.8.normal') : tr(`device.${w.id}.${kind}`)}</p>
-            </Callout>
+          <div className="stack">
+            {shots.length > 0 && (
+              <>
+                <Shots wallet={wallet} screens={shots} />
+                <p className="hint">{tr('preview.example', { wallet: walletName(wallet, tr) })}</p>
+              </>
+            )}
+            {kind === 'claim' && (
+              <Callout tone="info" icon={isDevice(wallet) ? 'device' : 'info'} title={tr(isDevice(wallet) ? 'reh.device' : 'reh.normal')}>
+                <p>{tr(`claim.${wallet}`)}</p>
+              </Callout>
+            )}
+            <WalletSwitch wallet={wallet} onWallet={onWallet} />
           </div>
         )}
       </div>
+      <details className="accordion">
+        <summary>{tr('preview.more')}</summary>
+        <dl className="kv">
+          <div>
+            <dt>{tr('info.network')}</dt>
+            <dd>{tr(`network.${BUILD.chainId}`)}</dd>
+          </div>
+          <div>
+            <dt>{tr('fee.label')}</dt>
+            <dd aria-live="polite">{feeText}</dd>
+          </div>
+        </dl>
+        <p className="hint">{tr('fee.note')}</p>
+      </details>
     </section>
   );
 }

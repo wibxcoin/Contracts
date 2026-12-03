@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { BUILD } from '../build.ts';
 import { renderWithWagmi, ser } from '../test/rpc.ts';
-import { OfficialInfo } from './OfficialInfo.tsx';
+import { OfficialInfo, RootWarning } from './OfficialInfo.tsx';
 
 const h = vi.hoisted(() => ({ chainId: 31337 as 1 | 31337 }));
 vi.mock('../build.ts', async (orig) => {
@@ -103,4 +103,20 @@ test('OfficialInfo shows only N when the block read fails', async () => {
 test('OfficialInfo shows only N, with no empty (), while the block read is still pending', () => {
   renderWithWagmi(<OfficialInfo />, { state: { root: BUILD.root, blockTimestamp: 1762041600n } });
   expect(ser([...document.querySelectorAll('dd')].map((d) => d.textContent).filter((t) => t?.startsWith('26438039')))).toBe(ser(['26438039']));
+});
+
+test('RootWarning shows only when the on-chain root differs from the build', async () => {
+  renderWithWagmi(<RootWarning />, { state: { root: `0x${'1'.repeat(64)}` } });
+  const before = screen.queryByRole('alert');
+  await waitFor(() => expect(screen.queryByRole('alert')?.textContent).toContain('Não assine nada.'));
+  cleanup();
+  renderWithWagmi(
+    <>
+      <RootWarning />
+      <OfficialInfo />
+    </>,
+    { state: { root: BUILD.root } },
+  );
+  await waitFor(() => expect(screen.queryByText(OK)).not.toBeNull());
+  expect(ser([before, screen.queryByRole('alert')])).toBe(ser([null, null]));
 });

@@ -15,7 +15,7 @@ const DISMISS = { name: 'Entendi' };
 
 test('SiteBar names the official address and how to check it in the address bar', () => {
   render(<SiteBar />);
-  expect(document.querySelector('.site-id')?.textContent).toBe('Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io.');
+  expect(document.querySelector('.site-id')?.textContent).toBe('Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io sempre!');
 });
 
 test('BookmarkInvite shows on the first visit and stays away once dismissed', () => {
@@ -86,7 +86,7 @@ test('Footer renders the same-origin links asked for and the disclaimer; no nav 
       [
         ['Site de migração', '/'],
         ['Como verificar o site oficial', '/verificar/'],
-        ['Passo a passo por carteira', '/#ensaio'],
+        ['Treino com as telas da carteira', '/#ensaio'],
       ],
       'A Wibx é uma infraestrutura digital que utili',
       null,
@@ -102,6 +102,6 @@ test('ExchangeNotice warns exchange customers in English too', () => {
     </LangContext.Provider>,
   );
   expect(screen.queryByRole('region')?.textContent).toBe(
-    'Is your WBX on an exchange, such as Mercado Bitcoin?You do not need to do anything. Any site or person asking you to connect your wallet to migrate an exchange balance is a scam.',
+    'Is your WBX on an exchange, such as Mercado Bitcoin?You do not need to do anything: it will do what is needed for you. Any site or person asking you to connect your wallet to migrate an exchange balance is a scam.',
   );
 });

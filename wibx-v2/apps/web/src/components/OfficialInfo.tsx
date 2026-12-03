@@ -14,6 +14,16 @@ const CHECK: Record<ReturnType<typeof useRootCheck>['status'], Key> = {
   bad: 'info.rootBad',
 };
 
+// On every screen, whatever is open: only when the page's root differs from the contract's.
+export function RootWarning() {
+  const tr = useT();
+  return useRootCheck().status === 'bad' ? (
+    <p role="alert" className="root-warning">
+      {tr('info.rootBad')}
+    </p>
+  ) : null;
+}
+
 export function OfficialInfo() {
   const tr = useT();
   const check = useRootCheck();

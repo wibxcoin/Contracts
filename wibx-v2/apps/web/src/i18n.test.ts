@@ -57,14 +57,14 @@ test('ERROR_KEYS lists the 16 UI-SPEC error keys in order, each with a title and
 
 test('the Copywriting Contract keys are present', () => {
   const want = [
-    'cta.connect', 'cta.approve', 'cta.migrate', 'cta.atomic', 'cta.readOnly', 'cta.watch', 'empty.heading', 'empty.body', 'confirm.migrate',
+    'cta.connect', 'cta.approve', 'cta.migrate', 'cta.atomic', 'cta.watch', 'empty.body', 'confirm.migrate',
     'app.title', 'lang.group', 'connect.account', 'connect.connecting', 'fork.banner',
     'lookup.heading', 'lookup.label', 'lookup.placeholder', 'lookup.hint', 'lookup.cta', 'lookup.invalid',
-    'panel.heading', 'panel.headingReadOnly', 'panel.cap', 'panel.claimed', 'panel.oldBalance', 'panel.claimable', 'panel.newBalance',
+    'panel.heading', 'panel.cap', 'panel.claimed', 'panel.oldBalance', 'panel.claimable', 'panel.newBalance',
     'panel.shortfall', 'panel.lookupAnother', 'amount.label', 'amount.max', 'amount.maxAria', 'amount.zero', 'amount.exceeds',
-    'amount.format', 'steps.heading', 'steps.approve', 'steps.approveDone', 'steps.migrate', 'steps.atomic', 'steps.exactNote',
+    'amount.format', 'steps.atomic', 'stage.one', 'stage.two', 'amount.next', 'next.heading', 'next.cta', 'resume.heading',
     'loading.shard', 'loading.reads', 'loading.proof', 'loading.simulate', 'loading.signature', 'proof.ok',
-    'track.heading', 'track.approve', 'track.migrate', 'track.atomic', 'status.awaiting', 'status.pending', 'status.confirmed',
+    'track.heading', 'track.approve', 'track.migrate', 'track.atomic', 'status.pending', 'status.confirmed',
     'status.failed', 'status.replaced', 'status.replacedBody', 'status.safeQueue', 'status.safeSignatures', 'status.safeHash',
     'track.explorer', 'track.hash', 'track.resumed', 'success.heading', 'success.body', 'watch.done', 'watch.failed', 'track.back',
     'err.wrongNetwork.action', 'err.allowanceLow.action', 'err.allowanceLow.secondary', 'err.shardFailed.action', 'err.rpcFailed.action',
@@ -96,8 +96,8 @@ const all = LANGS.flatMap((l) => (Object.keys(strings[l]) as Key[]).map((k) => [
 test('the site texts name the official address from site.ts', () => {
   expect(ser([t('pt-BR', 'site.here'), t('en', 'site.here'), t('pt-BR', 'mobile.tip')])).toBe(
     ser([
-      'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io.',
-      "You are on migracao.wibx.io. Check your browser's address bar: the address must end in .wibx.io.",
+      'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em',
+      "You are on migracao.wibx.io. Check your browser's address bar: the address must end in",
       'Para abrir pelo celular, digite o endereço migracao.wibx.io no navegador da sua carteira. Não clique em links recebidos.',
     ]),
   );
@@ -110,7 +110,7 @@ test('t lets a caller override the site vars', () => {
 test('the exchange-customer warning, the never-asks close and the 1:1 note are verbatim', () => {
   expect(ser([t('pt-BR', 'triage.exchangeTitle') + ' ' + t('pt-BR', 'triage.exchangeBody'), t('pt-BR', 'never.close'), t('pt-BR', 'empty.body', { N: '1' })])).toBe(
     ser([
-      'Seu WBX está numa corretora, como o Mercado Bitcoin? Você não precisa fazer nada. Qualquer site ou pessoa que peça para você conectar a carteira para migrar um saldo de corretora é golpe.',
+      'Seu WBX está numa corretora, como o Mercado Bitcoin? Você não precisa fazer nada, ela fará o que é preciso por você. Qualquer site ou pessoa que peça para você conectar a carteira para migrar um saldo de corretora é golpe.',
       'Se pedir, feche a página.',
       'Só pode migrar quem tinha WBX antigo na carteira no bloco 1. A troca é de 1 para 1: cada WBX antigo vira um WBX novo.',
     ]),
@@ -145,8 +145,8 @@ test('no deadline, countdown or urgency wording besides "the migration has no de
   expect(ser(all.filter(([, v]) => re.test(neg(v))).map(([k]) => k))).toBe(ser([]));
   expect(ser([t('pt-BR', 'triage.siteDate'), t('en', 'triage.siteDate')])).toBe(
     ser([
-      'Este site fica no ar até 31 de dezembro de 2029 para ajudar você a migrar. Migre quando quiser, com calma. Depois dessa data, a migração continua possível direto pelo contrato, mas exige experiência técnica.',
-      'This site stays online until 31 December 2029 to help you migrate. Migrate whenever you want, at your own pace. After that date, migrating is still possible directly through the contract, but it takes technical experience.',
+      'Você tem bastante tempo! Este site fica no ar até 31 de dezembro de 2029 para ajudar você a migrar. Migre quando quiser, com calma. Depois dessa data, a migração continua possível direto pelo contrato, mas exige experiência técnica.',
+      'You have plenty of time! This site stays online until 31 December 2029 to help you migrate. Migrate whenever you want, at your own pace. After that date, migrating is still possible directly through the contract, but it takes technical experience.',
     ]),
   );
 });
@@ -154,6 +154,6 @@ test('no deadline, countdown or urgency wording besides "the migration has no de
 test('the only year any text names is 2029, always as the date of this site', () => {
   const years = all.flatMap(([k, v]) => (v.match(/\b20\d\d\b/g) ?? []).map((y) => [k, y] as const));
   expect(ser([[...new Set(years.map(([, y]) => y))], [...new Set(years.map(([k]) => k.split(':')[1]))].sort()])).toBe(
-    ser([['2029'], ['after.heading', 'start.badgeDate', 'triage.siteDate', 'verify.scam.deadline']]),
+    ser([['2029'], ['triage.siteDate', 'verify.scam.deadline']]),
   );
 });

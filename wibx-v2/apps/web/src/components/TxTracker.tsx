@@ -3,8 +3,8 @@
 // and its stored entry to the new hash. `replaced` (another tx took the nonce, CR-03) and `cancelled` are not followed:
 // the old wait resolves with that tx's receipt, whose hash differs from the row's, so the row is Falhou. A final receipt removes the entry from storage while the row keeps its final state; chain state also clears
 // an entry whose step is already done (approve: allowance >= amount; claim/atomic: claimed >= base + amount). The explorer link
-// exists only on chain 1. A confirmed claim/atomic row shows the success card above the rows (D: what was burned and sent, the new
-// token address in full with the fake-token warning, the leftover approval); the watched token is always BUILD.wbx.
+// exists only on chain 1. A confirmed claim/atomic row turns the screen into the success one (D: what was burned and sent, the new
+// token (AddToken), the leftover approval with the rows, now collapsed).
 // CR-01: Migrator.claimed is cumulative, so a claim/atomic entry's step is done only at claimed >= base + amount (base =
 // claimed at send time); an entry without base is never settled by chain state.
 // 07-06: an atomic batch (kind calls) is one row waiting on useWaitForCallsStatus (timeout 0); wallet_getCallsStatus
@@ -22,7 +22,7 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { erc20Abi, getAddress, isAddressEqual, parseAbi, parseEventLogs, type Address, type Hex, type TransactionReceipt } from 'viem';
-import { useBytecode, usePublicClient, useReadContract, useWaitForCallsStatus, useWaitForTransactionReceipt, useWatchAsset } from 'wagmi';
+import { useBytecode, usePublicClient, useReadContract, useWaitForCallsStatus, useWaitForTransactionReceipt } from 'wagmi';
 import { migratorAbi } from '../abi.ts';
 import { BUILD, explorerUrl } from '../build.ts';
 import { useEligibility, type Eligibility } from '../eligibility.ts';
@@ -31,11 +31,10 @@ import { isContractAccount, useSafeTx } from '../safe.ts';
 import { formatAmount } from '../format.ts';
 import { LangContext, useT, type Key } from '../i18n.ts';
 import { removeTx, replaceTx, upsertTx, type Step, type TxEntry } from '../txStore.ts';
-import { Value } from './Address.tsx';
+import { AddToken } from './AddToken.tsx';
 import { ErrorAlert } from './ErrorAlert.tsx';
-import { Journey, StageTag, type Stage } from './Journey.tsx';
-import { Shot } from './Rehearsal.tsx';
-import { Icon, useHeadingFocus } from './ui.tsx';
+import { ModeBand } from './Mode.tsx';
+import { Icon } from './ui.tsx';
 
 type Status = 'pending' | 'confirmed' | 'failed' | 'replaced' | 'queued';
 // [glyph, label, palette]: the Safe queue uses the pending palette.
@@ -94,9 +93,15 @@ function Row({ step, status, hash, children }: { step: Step; status: Status; has
   );
 }
 
-function TxRow({ account, entry, onReplace, onConfirmed, onBack }: {
+// Display only: the screen's heading follows its rows.
+function useReport(status: Status, onStatus: (s: Status) => void) {
+  useEffect(() => onStatus(status), [status]); // eslint-disable-line react-hooks/exhaustive-deps -- on each new status
+}
+
+function TxRow({ account, entry, onStatus, onReplace, onConfirmed, onBack }: {
   account: Address;
   entry: TxEntry;
+  onStatus(s: Status): void;
   onReplace(next: Hex): void;
   onConfirmed(): void;
   onBack(): void;
@@ -141,6 +146,7 @@ function TxRow({ account, entry, onReplace, onConfirmed, onBack }: {
   const failed = rev || (r.isSuccess && !own);
   const status: Status = failed ? 'failed' : ownOk || execOk ? 'confirmed' : entry.replacedFrom ? 'replaced' : queued ? 'queued' : 'pending';
   useSettle(account, id, status, onConfirmed);
+  useReport(status, onStatus);
   return (
     <Row step={entry.step} status={status} hash={execHash ?? (queued ? undefined : id)}>
       {entry.replacedFrom && <p className="note">{tr('status.replacedBody', { hash: id })}</p>}
@@ -159,9 +165,10 @@ function TxRow({ account, entry, onReplace, onConfirmed, onBack }: {
   );
 }
 
-function CallsRow({ account, entry, onConfirmed, onBack }: {
+function CallsRow({ account, entry, onStatus, onConfirmed, onBack }: {
   account: Address;
   entry: TxEntry;
+  onStatus(s: Status): void;
   onConfirmed(): void;
   onBack(): void;
 }) {
@@ -179,6 +186,7 @@ function CallsRow({ account, entry, onConfirmed, onBack }: {
   const settled = r.isError && !!logs.data?.some((l) => l.args.amount === BigInt(entry.amount) && l.args.totalClaimed === total);
   const status: Status = s === 'failure' ? 'failed' : s === 'success' || settled ? 'confirmed' : 'pending';
   useSettle(account, entry.id, status, onConfirmed);
+  useReport(status, onStatus);
   return (
     <Row step={entry.step} status={status} hash={r.data?.receipts?.at(-1)?.transactionHash}>
       {s === 'failure' && <ErrorAlert k="txReverted" onAction={onBack} />}
@@ -206,22 +214,19 @@ function LeftoverApproval({ account }: { account: Address }) {
   );
 }
 
-export function TxTracker({ account, entries, resumed, connected, onChange, onApproved, onBack, onOther, prepared, onRehearse, autoFocus }: {
+export function TxTracker({ account, entries, resumed, connected, onChange, onApproved, onNext, onBack, onOther }: {
   account: Address;
   entries: TxEntry[];
   resumed: boolean;
   connected: boolean;
   onChange(entries: TxEntry[]): void;
   onApproved?(amount: bigint | null): void;
+  onNext(): void;
   onBack(): void;
-  onOther?: () => void;
-  prepared?: string;
-  onRehearse?: (request: 'approve' | 'claim') => void;
-  autoFocus?: boolean;
+  onOther(): void;
 }) {
   const tr = useT();
   const lang = useContext(LangContext);
-  const heading = useHeadingFocus(autoFocus);
 
   const el = useEligibility(account, true);
   const r = el.state === 'done' ? el.result : null;
@@ -229,108 +234,114 @@ export function TxTracker({ account, entries, resumed, connected, onChange, onAp
     for (const e of entries) if (r && reached(e, r)) removeTx(BUILD.chainId, account, e.id);
   }, [r?.allowance, r?.claimed]); // eslint-disable-line react-hooks/exhaustive-deps -- on each chain re-read
 
-  const [success, setSuccess] = useState<TxEntry | null>(null);
+  const [migrated, setMigrated] = useState<TxEntry | null>(null);
   // Only an approve went through: the migration itself is still undone. Without this card users read "Aprovação
   // Confirmada" as the end and leave; it points them back to Screen 2 for step 2.
   const [approvedOnly, setApprovedOnly] = useState(false);
-  const nextStep = approvedOnly && connected && entries.every((e) => e.step === 'approve');
-  const [watch, setWatch] = useState<'done' | 'failed' | null>(null);
-  const watchAsset = useWatchAsset();
-  const add = () =>
-    watchAsset.mutate(
-      { type: 'ERC20', options: { address: BUILD.wbx, symbol: 'WBX', decimals: 18 } },
-      { onSuccess: (ok) => setWatch(ok ? 'done' : 'failed'), onError: () => setWatch('failed') },
-    );
+  const [statuses, setStatuses] = useState<Record<number, Status>>({});
   const replace = (old: string, next: Hex) => {
     replaceTx(BUILD.chainId, account, old, next);
     onChange(entries.map((e) => (e.id === old ? { ...e, id: next, replacedFrom: old as Hex } : e)));
   };
 
-  const request = entries.every((e) => e.step === 'approve') ? 'approve' : 'claim';
-  const stage: Stage = success ? 'done' : request === 'approve' ? 'approve' : 'migrate';
+  // The screen tells the story of the latest tx; the earlier ones stay in the list below.
+  const now = statuses[entries.length - 1] ?? 'pending';
+  const approving = entries.every((e) => e.step === 'approve');
+  const success = now === 'confirmed' ? migrated : null;
+  const nextStep = now === 'confirmed' && approvedOnly && connected && approving;
+  const finished = success !== null || nextStep;
+  // What is happening now, in one title and one sentence. A failed row explains itself below a neutral title.
+  const [title, text]: [Key, Key | null] = success
+    ? ['success.heading', null]
+    : nextStep
+      ? ['next.heading', 'next.body']
+      : now === 'failed' || now === 'confirmed'
+        ? ['track.heading', null]
+        : now === 'queued'
+          ? ['track.safe', 'track.safeBody']
+          : now === 'replaced'
+            ? ['track.replaced', 'track.replacedBody']
+            : approving
+              ? ['track.sentApprove', 'track.sentApproveBody']
+              : ['track.sentClaim', 'track.sentClaimBody'];
+  const waiting = !finished && text !== null;
   return (
-    <div className="flow">
-      <div className="flow-main">
+    <div className="page">
+      {connected && <ModeBand mode="real" at={success ? 3 : approving && !nextStep ? 1 : 2} />}
+      <div className="screen-head">
         {success && (
-          <section className="card success">
-            <span className="success-mark">
-              <Icon name="check" size={36} />
-            </span>
-            <h2>{tr('success.heading')}</h2>
-            <p className="lead">{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), address: account })}</p>
-            <hr className="divider" />
-            <div className="two-up">
-              <div className="stack">
-                <span className="safe safe-sign">{tr('success.last')}</span>
-                <h2>{tr('success.addHeading')}</h2>
-                {connected && (
-                  <>
-                    <p>{tr('reh.9.body')}</p>
-                    <button type="button" className="btn btn-primary" onClick={add}>
-                      {tr('cta.watch')}
-                    </button>
-                    <p data-watch aria-live="polite">
-                      {watch === 'done' ? tr('watch.done') : watch ? tr('watch.failed', { address: BUILD.wbx }) : ''}
-                    </p>
-                  </>
-                )}
-                <p className="address-label">{tr('success.token')}</p>
-                <Value chainId={BUILD.chainId} kind="address" value={BUILD.wbx} copy={tr('success.token')} />
-                <p className="note">{tr('success.fakeTokens')}</p>
-              </div>
-              <Shot src="metamask/adicionar-token.png" alt={tr('reh.9.alt')} caption={tr('reh.shot')} />
-            </div>
-            <hr className="divider" />
-            <LeftoverApproval account={account} />
-          </section>
+          <span className="success-mark">
+            <Icon name="check" size={36} />
+          </span>
         )}
-        <section className="card tracking">
-          <StageTag stage={stage} safe={null} />
-          <h1 ref={heading} className="screen-heading" tabIndex={-1}>
-            {tr('track.heading')}
+        {nextStep && <p className="eyebrow">{tr('stage.oneDone')}</p>}
+        {waiting && <span className="safe safe-sign">{tr(now === 'queued' ? 'status.safeQueue' : 'chip.sent')}</span>}
+        <div aria-live="polite">
+          <h1 className="screen-heading" tabIndex={-1}>
+            {tr(title)}
           </h1>
-          {resumed && <p className="note">{tr('track.resumed')}</p>}
+        </div>
+        {text && <p className="lead">{tr(text)}</p>}
+        {success && <p className="lead">{tr('success.body', { amount: formatAmount(BigInt(success.amount), lang), address: account })}</p>}
+        {resumed && !finished && <p className="note">{tr('track.resumed')}</p>}
+      </div>
+      {nextStep && (
+        <>
+          <button type="button" className="btn btn-primary btn-send is-start" onClick={onNext}>
+            {tr('next.cta')}
+          </button>
+          <div className="panel">
+            <strong>{tr('pause.title')}</strong>
+            <p>{tr('pause.body')}</p>
+          </div>
+        </>
+      )}
+      {success && <AddToken connected={connected} />}
+      {/* One element in every state: the rows wait for their receipts and must never remount. */}
+      <details className="accordion tracking" open={!finished}>
+        <summary>{tr(success ? 'track.records' : 'track.record')}</summary>
+        <div>
           <ul aria-live="polite">
             {entries.map((e, i) => {
               // WR-02: a confirmed approve reports its amount up (allowanceLow on Screen 2); a confirmed claim clears it.
               const onConfirmed = () => {
                 onApproved?.(e.step === 'approve' ? BigInt(e.amount) : null);
                 if (e.step === 'approve') setApprovedOnly(true);
-                else setSuccess(e);
+                else setMigrated(e);
               };
+              const onStatus = (x: Status) => setStatuses((s) => ({ ...s, [i]: x }));
               return e.kind === 'calls' ? (
-                <CallsRow key={i} account={account} entry={e} onConfirmed={onConfirmed} onBack={onBack} />
+                <CallsRow key={i} account={account} entry={e} onStatus={onStatus} onConfirmed={onConfirmed} onBack={onBack} />
               ) : (
-                <TxRow key={i} account={account} entry={e} onReplace={(next) => replace(e.id, next)} onConfirmed={onConfirmed} onBack={onBack} />
+                <TxRow key={i} account={account} entry={e} onStatus={onStatus} onReplace={(next) => replace(e.id, next)} onConfirmed={onConfirmed} onBack={onBack} />
               );
             })}
           </ul>
-          <button type="button" className="btn btn-secondary" onClick={onBack}>
-            {tr('track.back')}
-          </button>
-        </section>
-        {nextStep && (
-          <section className="card" aria-live="polite">
-            <h2>{tr('next.heading')}</h2>
-            <p>{tr('next.body')}</p>
-            <button type="button" className="btn btn-primary" onClick={onBack}>
-              {tr('next.cta')}
-            </button>
-          </section>
-        )}
-      </div>
-      <aside className="flow-side">
-        <Journey stage={stage} prepared={prepared} onRehearse={onRehearse && (() => onRehearse(request))} />
-        {success && onOther && (
-          <div className="panel">
-            <strong>{tr('other.title')}</strong>
-            <p className="hint">{tr('other.body')}</p>
-            <button type="button" className="link" onClick={onOther}>
-              {tr('panel.lookupAnother')}
-            </button>
+          {success && <LeftoverApproval account={account} />}
+        </div>
+      </details>
+      {waiting && (
+        <details className="accordion">
+          <summary>{tr('err.more')}</summary>
+          <div>
+            <p>{tr('track.more')}</p>
           </div>
-        )}
-      </aside>
+        </details>
+      )}
+      {success && (
+        <div className="panel">
+          <strong>{tr('other.title')}</strong>
+          <p>{tr('other.body')}</p>
+          <button type="button" className="link" onClick={onOther}>
+            {tr('panel.lookupAnother')}
+          </button>
+        </div>
+      )}
+      {!nextStep && (
+        <button type="button" className="link is-start" onClick={onBack}>
+          {tr('track.back')}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 // The one place that names the official site. Every text that shows the address reads SITE_HOST through the {site}
 // placeholder, and vite.config.ts writes it into the og:url/og:image of the HTML entries.
-// TODO: domínio final em configuração; quando estiver no ar, trocar só aqui e testar nele.
 export const SITE_HOST = 'migracao.wibx.io';
 // What the address bar must end with. Derived, so a new SITE_HOST under another parent domain updates it too.
 export const SITE_SUFFIX = SITE_HOST.slice(SITE_HOST.indexOf('.'));
