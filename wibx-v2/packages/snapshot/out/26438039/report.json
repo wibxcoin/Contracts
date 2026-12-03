@@ -98,7 +98,7 @@
     {
       "address": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
       "balance": "411849223197556649048007783",
-      "reason": "Recipient of the full stolen amount from the incident wallet (pending MB confirmation, LNCH-04)"
+      "reason": "Recipient of the full stolen amount from the incident wallet (confirmed by MB, LNCH-04)"
     },
     {
       "address": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",

@@ -2,7 +2,7 @@
   {
     "address": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
     "evidence": "block 26339668 tx 0x2f939e52b265574f7dcfad04b585fa2ef3fa06e620ad35aae6ab11b68fb142bd: received 411849223197556649048007783 wei WBX from 0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
-    "reason": "Recipient of the full stolen amount from the incident wallet (pending MB confirmation, LNCH-04)"
+    "reason": "Recipient of the full stolen amount from the incident wallet (confirmed by MB, LNCH-04)"
   },
   {
     "address": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",

@@ -44,7 +44,7 @@
 
 | address | balance at N (wei) | reason |
 |---------|--------------------|--------|
-| `0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744` | 411849223197556649048007783 | Recipient of the full stolen amount from the incident wallet (pending MB confirmation, LNCH-04) |
+| `0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744` | 411849223197556649048007783 | Recipient of the full stolen amount from the incident wallet (confirmed by MB, LNCH-04) |
 | `0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478` | 0 | Mercado Bitcoin incident wallet (PROJECT.md) |
 
 Excluded total: 411849223197556649048007783 wei
