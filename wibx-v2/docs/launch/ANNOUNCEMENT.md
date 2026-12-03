@@ -15,7 +15,7 @@ The `{{…}}` placeholders are filled in **only in the text to publish**, never 
 
 **WiBX (WBX) migration to WiBX 2.0**
 
-- Only old WBX balances at Ethereum block **{{N}}**, expected on **{{N_DATE}}**, count. Old WBX bought or received after that block does not entitle you to the new token.
+- Only old WBX balances at Ethereum block **{{N}}**, expected on **{{N_DATE}}**, count. Old WBX bought or received after that block does not increase what you can migrate: each address migrates at most its balance at that block.
 - Keep your old WBX at the same address until you migrate: the migration burns the old WBX from the same address that held the balance at block {{N}}.
 - The official addresses of the new token and of the migration contract will be published **only** on {{OFFICIAL_CHANNELS}}. Any other address, site or profile is fake.
 - Mercado Bitcoin customers do not need to do anything: Mercado Bitcoin migrates their balances.

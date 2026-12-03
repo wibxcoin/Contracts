@@ -20,12 +20,13 @@ Wibx 2.0 is a hard fork of the WiBX (WBX) token on Ethereum mainnet. It has thre
 - `Migrator`: swaps the old WBX for the new one, 1:1, against a Merkle tree built from a chain snapshot. The burn on the old token and the mint on the new one happen in the same transaction.
 - `ReserveVault`: an immutable vault that holds the 1.2B reserve of the new token.
 
-A legitimate snapshot holder approves the `Migrator` on the old token and calls `claim` from the dApp (`apps/web`, whose UI is in pt-BR) with their leaf and proof. They migrate exactly what they had, in one or more calls, up to the leaf's cap.
+A legitimate snapshot holder approves the `Migrator` on the old token and calls `claim` from the dApp (`apps/web`, whose UI is in pt-BR) with their leaf and proof. They migrate up to the balance they had at the snapshot (the leaf's cap), in one or more calls.
 
 Core guarantees:
 
 - The new token's supply never goes above 13.2B at any moment: the cap bounds the current supply, not the total ever issued (see [Supply](#supply)).
-- While blocked, the hacker's wallet and any other blocked address extract no value: they cannot send, receive or migrate. Blocking is reversible and controlled by the treasury Safe (trust model in [Roles and security](#roles-and-security)).
+- The incident wallets have no leaf in the tree and are blocked from the constructor on. While blocked, an address cannot send or receive the new token, so it cannot claim either. Blocking is reversible and controlled by the treasury Safe (trust model in [Roles and security](#roles-and-security)).
+- No leaf mints more than its snapshot cap, however many times it claims, and the sum of all claims never exceeds the tree total. The `Migrator` checks the caller's leaf and unused cap, not where the old WBX it burns came from: old WBX that reaches a leaf with unused cap after the snapshot (for example, a leaf that sold its balance after N) migrates through that leaf. Either way the new supply stays within the planned total (see [Supply](#supply)).
 - After the deploy, the deployer holds no role and no balance; control sits with the Safes.
 
 ## Architecture
@@ -88,6 +89,16 @@ The minting fact, the emergency brake, admin rotation and the vault operation ar
 | Cap | `MAX_SUPPLY` | 13.2B |
 
 The treasury receives `MIGRATION_SUPPLY − treeTotal` in the constructor, so leaves plus treasury add up to exactly `MIGRATION_SUPPLY`. `ERC20Capped` checks the supply in `_update` on every mint.
+
+### Operational Recomposition Reserve
+
+The 1.2B `RESERVE_SUPPLY` is the Operational Recomposition Reserve. It is held by the `ReserveVault` from the deploy on, and it is used only for security incidents, operational failures or fraud inside the WiBX ecosystem.
+
+- **Single destination:** every `withdraw` pays the vault's one `beneficiary`, `0xC1AB0c708aA638aD492D99383217C033f0eeaB95`, signed by the vault Safe (2-of-3). The vault sends to no other address.
+- **The incident of 2026-11-02:** exactly 411,849,223.197556649048007783 WBX, the amount taken in the incident (the incident wallet and the address that received it are listed in `packages/snapshot/excluded.json`), is withdrawn to the `beneficiary`, which then sends it to Mercado Bitcoin at `0xF1CB95Ab16c582365C01153dE226Ea64b6c56036`.
+- **The rest of the reserve:** 788,150,776.802443350951992217 WBX stays in the `ReserveVault` until the vault Safe (2-of-3) signs a withdrawal to the `beneficiary`, for the same purpose only: recomposing balances of users affected by a security incident, operational failure or fraud inside the WiBX ecosystem.
+- **What the contract enforces:** only the destination of each withdrawal (the `beneficiary`, pinned by `lockBeneficiary`).
+
 
 The cap bounds the current supply at each moment, not the total ever issued: tokens destroyed by `destroyBlackFunds` free room under the cap, but only the `MIGRATOR` mints, and only up to each leaf's cap, so the freed room is never minted again.
 
@@ -256,3 +267,7 @@ Nx edges: web → contracts → snapshot.
 ## License
 
 The contracts in `packages/contracts/src` declare `SPDX-License-Identifier: MIT`. The [`LICENSE`](../LICENSE) at the root of `wibxcoin/Contracts` (Apache 2.0) is the repository license. The two diverge, and the final Wibx 2.0 license is still to be decided by the repository owner. Until then, the license badge reflects only the contracts' SPDX identifier.
+
+## Disclaimer
+
+The WIBX Token (WBX) is a utility token, intended for operational use in the WiBX ecosystem. It does not constitute a security, an investment or a promise of return.
