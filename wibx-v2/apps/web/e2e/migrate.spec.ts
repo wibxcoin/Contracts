@@ -54,13 +54,13 @@ async function toDoors(page: Page, wallet = /^MetaMask/) {
   const main = page.locator('main');
   await main.getByRole('button', { name: /^Na minha própria carteira/ }).click();
   await main.getByRole('button', { name: wallet }).click();
-  await expect(page.getByRole('heading', { name: 'O que você quer fazer agora?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Por onde começar?' })).toBeVisible();
 }
 
 // From the doors to the gate, whose button is the only one that connects.
 async function toGate(page: Page) {
   await toDoors(page);
-  await page.getByRole('button', { name: 'Ir para a migração' }).click();
+  await page.getByRole('button', { name: 'Iniciar migração' }).click();
   await expect(page.getByRole('heading', { name: 'Daqui em diante é de verdade' })).toBeVisible();
 }
 
@@ -112,7 +112,7 @@ for (const [name, input] of [
     await expect(page.getByText('✓ Prova conferida com a raiz do contrato')).toBeVisible();
     await expect(page.getByText(MB, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voltar e escolher o próximo passo' }).click();
-    await expect(page.getByRole('heading', { name: 'O que você quer fazer agora?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Por onde começar?' })).toBeVisible();
     expect(external).toEqual([]);
   });
 }
@@ -319,7 +319,7 @@ test('320px layout holds on every screen', async ({ page }) => {
   await expect(page.locator('.amount-display')).toHaveText(AMOUNT);
   await page.getByText('Ver endereço, saldos e teto do snapshot').click();
   await next('Voltar e escolher o próximo passo');
-  await next('Ir para a migração');
+  await next('Iniciar migração');
   await next('Conectar carteira');
   await expect(page.getByRole('heading', PANEL)).toBeVisible({ timeout: 30_000 });
   await next(/^Continuar com/);
@@ -355,7 +355,8 @@ test('Back, Forward and a reload keep the person where they are', async ({ page 
   await page.goForward();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Confirmação 1: aprovar' })).toBeVisible();
-  await page.getByRole('link', { name: 'Treino com as telas da carteira' }).click();
+  // The /verificar/ footer link opens the training by this hash.
+  await page.evaluate(() => (window.location.hash = '#ensaio'));
   await expect(page.getByRole('heading', { name: 'Conectar a carteira' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -405,12 +406,12 @@ test('language switch: EN translates copy, <html lang>, the title and number for
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page).toHaveTitle('Migração Wibx');
   await page.getByRole('button', { name: 'EN', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Where is your WBX today?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where is your WBX?' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page).toHaveTitle('Wibx Migration');
   await expect(page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'EN', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'PT', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Onde está o seu WBX hoje?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Onde está o seu WBX?' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page).toHaveTitle('Migração Wibx');
   await toGate(page);
@@ -433,7 +434,7 @@ test('site identity line and the first-visit bookmark invite', async ({ page }) 
   await page.getByRole('button', { name: 'Entendi' }).click();
   await expect(page.getByRole('button', { name: 'Entendi' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Onde está o seu WBX hoje?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Onde está o seu WBX?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Entendi' })).toHaveCount(0);
   expect(external).toEqual([]);
 });
@@ -446,7 +447,7 @@ test('/verificar/ shows the official addresses from the build, with no external 
   });
   const external = await guard(page);
   await page.goto('/');
-  await page.getByRole('link', { name: 'Como verificar o site oficial' }).click();
+  await page.getByRole('link', { name: 'Como verificar os canais oficiais' }).click();
   await expect(page).toHaveURL(/\/verificar\/$/);
   await expect(page).toHaveTitle('Como verificar | Migração Wibx');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Como verificar se você está no site oficial');

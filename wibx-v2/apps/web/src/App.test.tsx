@@ -70,7 +70,7 @@ const click = (name: string | RegExp) => fireEvent.click(main().getByRole('butto
 
 test('App opens on the question of the start screen', () => {
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
-  expect(screen.queryByRole('heading', { name: 'Onde está o seu WBX hoje?' })).not.toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Onde está o seu WBX?' })).not.toBeNull();
 });
 
 // [group name, PT aria-pressed, EN aria-pressed]
@@ -114,7 +114,7 @@ test('App EN switches <html lang>, the title, Screen 1 copy and the toggle to En
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   press('EN');
   expect(ser([document.documentElement.lang, document.title, document.querySelector('main h2')?.textContent, toggle()])).toBe(
-    ser(['en', 'Wibx Migration', 'Where is your WBX today?', ['Language', 'false', 'true']]),
+    ser(['en', 'Wibx Migration', 'Where is your WBX?', ['Language', 'false', 'true']]),
   );
 });
 
@@ -127,7 +127,7 @@ test('App PT after EN restores pt-BR, and a remount starts in pt-BR again (not p
   cleanup();
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   expect(ser([back, document.documentElement.lang, document.title, document.querySelector('main h2')?.textContent, toggle()])).toBe(
-    ser([['pt-BR', 'Migração Wibx', 'Onde está o seu WBX hoje?'], 'pt-BR', 'Migração Wibx', 'Onde está o seu WBX hoje?', ['Idioma', 'true', 'false']]),
+    ser([['pt-BR', 'Migração Wibx', 'Onde está o seu WBX?'], 'pt-BR', 'Migração Wibx', 'Onde está o seu WBX?', ['Idioma', 'true', 'false']]),
   );
 });
 
@@ -155,7 +155,7 @@ test('App: the footer has its links, the one line of safety and the disclaimer',
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   const footer = document.querySelector('footer')!;
   expect(ser([[...footer.querySelectorAll('a')].map((a) => a.getAttribute('href')), footer.textContent?.includes('Nunca pedimos sua frase de recuperação nem sua chave privada.'), !!footer.querySelector('.disclaimer')])).toBe(
-    ser([['/verificar/', '/#ensaio'], true, true]),
+    ser([['/verificar/'], true, true]),
   );
 });
 
@@ -186,18 +186,18 @@ test('App journey: start, wallet and model, three doors, training, lookup and ga
   await waitFor(() => expect(main().queryByText('Este endereço pode migrar agora')).not.toBeNull());
   got.push(connects());
   click('Voltar e escolher o próximo passo');
-  click('Ir para a migração');
+  click('Iniciar migração');
   got.push([...at(), connects()]);
   click('← Ainda não, voltar');
   click(/^← Trocar de carteira/);
   click('← Voltar');
   got.push(at());
   expect(got).toEqual([
-    ['Qual carteira você usa?', true],
-    ['O que você quer fazer agora?', true, true, 0],
+    ['Migração', true],
+    ['Por onde começar?', true, true, 0],
     ['Preparar a Ledger', true, 0],
     ['Ver o WBX novo', true],
-    ['O que você quer fazer agora?', true, true],
+    ['Por onde começar?', true, true],
     ['Quanto você pode migrar?', true],
     0,
     ['Daqui em diante é de verdade', true, 1],
@@ -213,9 +213,9 @@ test('App: the browser Back and Forward move between screens and keep the wallet
   act(() => window.history.back());
   await waitFor(() => expect(screenHeading()).toBe('Conectar a carteira'));
   act(() => window.history.back());
-  await waitFor(() => expect(screenHeading()).toBe('O que você quer fazer agora?'));
+  await waitFor(() => expect(screenHeading()).toBe('Por onde começar?'));
   act(() => window.history.back());
-  await waitFor(() => expect(screenHeading()).toBe('Qual carteira você usa?'));
+  await waitFor(() => expect(screenHeading()).toBe('Migração'));
   act(() => window.history.forward());
   await waitFor(() => expect(main().queryByRole('button', { name: '← Trocar de carteira (Outra carteira)' })).not.toBeNull());
   cleanup();
@@ -223,7 +223,7 @@ test('App: the browser Back and Forward move between screens and keep the wallet
   const reloaded = screenHeading();
   window.history.replaceState(null, '', '/');
   fireEvent(window, new PopStateEvent('popstate'));
-  expect([reloaded, screenHeading()]).toEqual(['O que você quer fazer agora?', 'O que você quer fazer agora?']);
+  expect([reloaded, screenHeading()]).toEqual(['Por onde começar?', 'Por onde começar?']);
 });
 
 test('App: Ajuda opens over any screen and gives the same point back; from it the training opens', async () => {
@@ -241,7 +241,7 @@ test('App: Ajuda opens over any screen and gives the same point back; from it th
   click('Abrir o treino com as telas');
   const train = at();
   click('Sair do treino');
-  expect([open, train, screenHeading()]).toEqual([['Ajuda', true, 3], ['Conectar a carteira', true], 'O que você quer fazer agora?']);
+  expect([open, train, screenHeading()]).toEqual([['Ajuda', true, 3], ['Conectar a carteira', true], 'Por onde começar?']);
 });
 
 test('App: the footer link (#ensaio) opens the training over the panel, focuses it, clears the hash and gives the typed amount back', async () => {
@@ -300,7 +300,7 @@ test('App: after a migration, Consultar outro endereço goes to the lookup; the 
   click('Consultar outro endereço');
   const lookup = screenHeading();
   click('Sair da consulta');
-  click('Ir para a migração');
+  click('Iniciar migração');
   click('Continuar com a carteira conectada');
   expect([lookup, at(), vi.mocked(h.connect).mock.calls.length]).toEqual(['Quanto você pode migrar?', ['Migração concluída', true], 0]);
 });
@@ -326,7 +326,7 @@ test('App: a pasted address is read-only; connecting at the gate opens the panel
   toLookup(NON_HOLDER);
   await waitFor(() => expect(screen.queryByRole('alert')?.querySelector('.alert-title')?.textContent).toBe('Endereço fora do snapshot'));
   click('Sair da consulta');
-  click('Ir para a migração');
+  click('Iniciar migração');
   click('Conectar carteira');
   await waitFor(() => expect(screenHeading()).toBe('Você pode migrar 5.125.489.957,55 WBX'));
   const panel = [[...document.querySelectorAll('main .mono')].some((x) => x.textContent === MB), document.activeElement?.className];
@@ -339,12 +339,12 @@ test('App shows Você cancelou na carteira above the connect button when the con
   h.connect = () => Promise.reject(new UserRejectedRequestError(new Error('User rejected the request.')));
   renderWithWagmi(<App />, { state: { root: BUILD.root } });
   toDoors();
-  click('Ir para a migração');
+  click('Iniciar migração');
   await waitFor(() => expect(enabled('Conectar carteira')).toBe(true));
   click('Conectar carteira');
   await waitFor(() => expect(screen.queryByRole('alert')?.querySelector('.alert-title')?.textContent).toBe('Você cancelou na carteira'));
   click('← Ainda não, voltar');
-  click('Ir para a migração');
+  click('Iniciar migração');
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -478,5 +478,5 @@ test('main.tsx mounts App into #root', async () => {
   vi.stubGlobal('fetch', jsonRpcFetch(fakeRpc({ root: BUILD.root })));
   document.body.innerHTML = '<div id="root"></div>';
   await act(() => import('./main.tsx'));
-  expect(screen.queryByRole('heading', { name: 'Onde está o seu WBX hoje?' })).not.toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Onde está o seu WBX?' })).not.toBeNull();
 });
