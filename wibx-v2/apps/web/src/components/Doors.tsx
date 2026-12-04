@@ -1,4 +1,4 @@
-// The three separate places: training (nothing is real), lookup (read only) and the real migration.
+// The three separate places, side by side from 720px: training (nothing is real), lookup (read only) and the real migration.
 import { useT } from '../i18n.ts';
 import { walletName, type WalletId } from '../wallets.ts';
 import { Icon } from './ui.tsx';
@@ -23,7 +23,7 @@ export function Doors({ wallet, trained, onWallet, onTrain, onLookup, onMigrate 
         </h1>
         <p className="lead">{tr('doors.intro')}</p>
       </div>
-      <div className="options">
+      <div className="options is-doors">
         <section className="door door-training">
           <p className="badges">
             <span className="safe safe-sign">{tr('doors.trainTag')}</span>

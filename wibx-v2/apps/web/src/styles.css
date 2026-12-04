@@ -819,6 +819,27 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 
+/* The three doors: one column on a phone, three side by side from 720px, buttons lined up at the bottom. */
+.options.is-doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.is-doors .door h2 {
+  font-size: 1.3rem;
+}
+
+.is-doors .door > .btn {
+  margin-top: auto;
+}
+
+@media (min-width: 720px) {
+  .options.is-doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .option,
 .check {
   width: 100%;
@@ -971,6 +992,29 @@ input[type="radio"] {
   margin-top: 0.5rem;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.training-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.training-text:empty {
+  display: none;
+}
+
+/* MetaMask windows are tall: from 720px the text sits to their right. Phones keep text under the image. */
+@media (min-width: 720px) {
+  .training.is-side {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .training.is-side .shot img {
+    margin: 0;
+  }
 }
 
 /* Forms */

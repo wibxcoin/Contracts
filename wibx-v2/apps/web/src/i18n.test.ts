@@ -96,8 +96,8 @@ const all = LANGS.flatMap((l) => (Object.keys(strings[l]) as Key[]).map((k) => [
 test('the site texts name the official address from site.ts', () => {
   expect(ser([t('pt-BR', 'site.here'), t('en', 'site.here'), t('pt-BR', 'mobile.tip')])).toBe(
     ser([
-      'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em',
-      "You are on migracao.wibx.io. Check your browser's address bar: the address must end in",
+      'Você está em migracao.wibx.io. Confira na barra do navegador: o endereço tem que terminar em .wibx.io sempre!',
+      "You are on migracao.wibx.io. Check your browser's address bar: the address must always end in .wibx.io.",
       'Para abrir pelo celular, digite o endereço migracao.wibx.io no navegador da sua carteira. Não clique em links recebidos.',
     ]),
   );
@@ -145,8 +145,8 @@ test('no deadline, countdown or urgency wording besides "the migration has no de
   expect(ser(all.filter(([, v]) => re.test(neg(v))).map(([k]) => k))).toBe(ser([]));
   expect(ser([t('pt-BR', 'triage.siteDate'), t('en', 'triage.siteDate')])).toBe(
     ser([
-      'Você tem bastante tempo! Este site fica no ar até 31 de dezembro de 2029 para ajudar você a migrar. Migre quando quiser, com calma. Depois dessa data, a migração continua possível direto pelo contrato, mas exige experiência técnica.',
-      'You have plenty of time! This site stays online until 31 December 2029 to help you migrate. Migrate whenever you want, at your own pace. After that date, migrating is still possible directly through the contract, but it takes technical experience.',
+      'Você tem bastante tempo! Este site fica no ar até 31 de dezembro de 2029 para ajudar você a migrar. Migre quando quiser, com calma. Depois dessa data, a migração continua possível direto pelo contrato.',
+      'You have plenty of time! This site stays online until 31 December 2029 to help you migrate. Migrate whenever you want, at your own pace. After that date, migrating is still possible directly through the contract.',
     ]),
   );
 });

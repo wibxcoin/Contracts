@@ -25,13 +25,11 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS; size?: num
   );
 }
 
-const TONE = { info: 'info', ok: 'check', warn: 'warn' } as const;
-
-export function Callout({ tone, icon, title, children }: { tone: keyof typeof TONE; icon?: keyof typeof PATHS; title: string; children: ReactNode }) {
+export function Callout({ tone, icon, title, children }: { tone: 'info' | 'ok' | 'warn'; icon: keyof typeof PATHS; title: string; children: ReactNode }) {
   return (
     <div className={`callout callout-${tone}`}>
       <span className="callout-icon">
-        <Icon name={icon ?? TONE[tone]} />
+        <Icon name={icon} />
       </span>
       <div>
         <strong className="callout-title">{title}</strong>

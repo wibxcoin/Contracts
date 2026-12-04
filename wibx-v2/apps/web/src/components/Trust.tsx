@@ -9,13 +9,19 @@ import { REHEARSAL_PATH, SITE_SUFFIX, VERIFY_PATH } from '../site.ts';
 import { useT, type Key } from '../i18n.ts';
 import { Icon } from './ui.tsx';
 
+// The address-bar suffix in green; whatever follows it in the sentence ("sempre!") stands out too. Each language places
+// the suffix where its own grammar wants it.
 export function SiteBar() {
   const tr = useT();
+  const text = tr('site.here');
+  const at = text.lastIndexOf(SITE_SUFFIX);
   return (
     <p className="site-id">
       <Icon name="lock" size={16} />
       <span>
-        {tr('site.here')} <strong className="site-suffix">{SITE_SUFFIX}</strong> <strong>{tr('site.always')}</strong>
+        {text.slice(0, at)}
+        <strong className="site-suffix">{SITE_SUFFIX}</strong>
+        <strong>{text.slice(at + SITE_SUFFIX.length)}</strong>
       </span>
     </p>
   );
