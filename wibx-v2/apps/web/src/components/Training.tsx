@@ -43,6 +43,8 @@ export function Training({ wallet, moment, onWallet, onMoment, onExit, onDone }:
   const i = Math.min(moment, all.length - 1);
   const m = all[i]!;
   const next = all[i + 1];
+  // A tall MetaMask window leaves room beside it: from 720px its text goes to the right (styles.css).
+  const side = !!m.screens && !isDevice(wallet);
   return (
     <div className="page">
       <ModeBand mode="training" onExit={onExit} />
@@ -53,26 +55,24 @@ export function Training({ wallet, moment, onWallet, onMoment, onExit, onDone }:
         </h1>
         <p className="lead">{m.body.map((k) => tr(k)).join(' ')}</p>
       </div>
-      <section className="training" aria-label={tr('train.screens')}>
-        {m.screens && (
-          <>
-            <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />
-            <p className="hint">{tr(isDevice(wallet) ? 'reh.shotDevice' : 'reh.shot')}</p>
-          </>
-        )}
-        {!m.screens && m.metamask && <p>{tr('train.quiet')}</p>}
-        {m.notes?.map(([title, body]) => (
-          <div key={body}>
-            <strong>{tr(title)}</strong>
-            <p>{tr(body)}</p>
-          </div>
-        ))}
-        {m.metamask && (
-          <details className="accordion">
-            <summary>{tr('train.metamask')}</summary>
-            <Shot file={m.metamask} words={tr(MM_ALT[m.metamask]!)} caption={tr('reh.shot')} />
-          </details>
-        )}
+      <section className={side ? 'training is-side' : 'training'} aria-label={tr('train.screens')}>
+        {m.screens && <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />}
+        <div className="training-text">
+          {m.screens && <p className="hint">{tr(isDevice(wallet) ? 'reh.shotDevice' : 'reh.shot')}</p>}
+          {!m.screens && m.metamask && <p>{tr('train.quiet')}</p>}
+          {m.notes?.map(([title, body]) => (
+            <div key={body}>
+              <strong>{tr(title)}</strong>
+              <p>{tr(body)}</p>
+            </div>
+          ))}
+          {m.metamask && (
+            <details className="accordion">
+              <summary>{tr('train.metamask')}</summary>
+              <Shot file={m.metamask} words={tr(MM_ALT[m.metamask]!)} caption={tr('reh.shot')} />
+            </details>
+          )}
+        </div>
       </section>
       <div className="actions spread">
         <button type="button" className="btn btn-secondary" onClick={() => (i === 0 ? onExit() : onMoment(i - 1))}>

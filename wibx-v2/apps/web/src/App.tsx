@@ -132,7 +132,7 @@ export function App() {
     if (connected) go({ view: 'real' });
     else openConnect().catch((e: unknown) => fail(errorKey(e)));
   };
-  // The footer link (here and on /verificar/) opens the training by hash: nothing typed on this page is lost. The hash
+  // The footer link on /verificar/ opens the training by hash: nothing typed on this page is lost. The hash
   // is cleared so the link works again.
   useEffect(() => {
     const open = () => {
@@ -206,7 +206,7 @@ export function App() {
           </div>
         </main>
       </div>
-      <Footer links={['verify', 'guide']} />
+      <Footer links={['verify']} />
     </LangContext.Provider>
   );
 }

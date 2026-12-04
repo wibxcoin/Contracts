@@ -10,16 +10,16 @@ afterEach(() => {
 
 const option = (name: RegExp) => screen.getByRole('button', { name });
 
-test('Start asks one question; an exchange customer and who does not know get their answer and stay; a self-custody holder goes on', () => {
+test('Start asks one question with two options; an exchange customer gets the answer right under that option and stays; a self-custody holder goes on', () => {
   const onNext = vi.fn();
   render(<Start onNext={onNext} />);
   const head = [...document.querySelectorAll('.screen-head > *')].map((e) => [e.tagName, e.textContent]);
   fireEvent.click(option(/^Numa corretora/));
   const exchange = [screen.queryByRole('region', { name: 'Seu WBX está numa corretora, como o Mercado Bitcoin?' })?.textContent?.includes('Você não precisa fazer nada, ela fará o que é preciso por você.'), option(/^Numa corretora/).getAttribute('aria-pressed'), onNext.mock.calls.length];
-  fireEvent.click(option(/^Não sei/));
-  const unsure = [screen.queryByRole('region', { name: /corretora/ }), screen.queryByText('Nunca digite essas palavras em site nenhum, nem neste.') !== null, onNext.mock.calls.length];
+  const options = [...document.querySelectorAll('.options > button')].map((b) => b.querySelector('strong')?.textContent);
+  const under = screen.queryByRole('region', { name: /corretora/ })?.closest('[aria-live]')?.previousElementSibling?.textContent?.startsWith('Numa corretora');
   fireEvent.click(option(/^Na minha própria carteira/));
-  expect(ser([head, exchange, unsure, onNext.mock.calls.length])).toBe(ser([[['H1', 'WBX Migrator'], ['H2', 'Onde está o seu WBX hoje?'], ['P', 'A migração troca WBX antigo por WBX novo, 1 para 1, na mesma carteira. Responder aqui ainda não conecta nada.']], [true, 'true', 0], [null, true, 0], 1]));
+  expect(ser([head, exchange, options, under, onNext.mock.calls.length])).toBe(ser([[['H1', 'WBX Migrator'], ['H2', 'Onde está o seu WBX?'], ['P', 'A migração troca WBX antigo por WBX novo, 1 para 1, na mesma carteira.']], [true, 'true', 0], ['Numa corretora', 'Na minha própria carteira'], true, 1]));
 });
 
 test('Start keeps the date (of the site, never of the migration) and who can migrate one click away, both collapsed', () => {

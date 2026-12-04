@@ -1,4 +1,4 @@
-// "Qual carteira você usa?": a brand, then its model when it has two (Ledger, Trezor). It only picks which screens to
+// "Migração" / "Qual carteira você usa?": a brand, then its model when it has two (Ledger, Trezor). It only picks which screens to
 // show. WalletSwitch is the same choice in one line, for whoever reaches a later screen without having passed here.
 import { useState } from 'react';
 import { useT } from '../i18n.ts';
@@ -18,7 +18,7 @@ export function WalletChoice({ onPick, onBack }: { onPick(w: WalletId): void; on
         <h1 className="screen-heading" tabIndex={-1}>
           {tr('wallet.heading')}
         </h1>
-        <p className="lead">{tr('wallet.intro')}</p>
+        <h2>{tr('wallet.question')}</h2>
       </div>
       <div className="options is-grid">
         {BRANDS.map((b) => {
