@@ -204,6 +204,8 @@ jobs:
   fork:
     name: fork
     runs-on: ubuntu-latest
+    # PR de fork nao recebe secrets: pula (skipped conta como ok); roda no push para feature/wibx-v2 apos o merge
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 30
     steps:
       # First step, before checkout: without the secret it fails here and never reaches rehearse.sh's public fallback.
@@ -237,6 +239,8 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
+    # PR de fork nao recebe secrets: pula (skipped conta como ok); roda no push para feature/wibx-v2 apos o merge
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 30
     steps:
       # e2e starts rehearse in HOLD, so it needs the secret too.
