@@ -4,8 +4,8 @@
   "burned": "248713691000000000000000000",
   "classes": {
     "contract": {
-      "count": 19,
-      "sum": "936754640654709023631607"
+      "count": 16,
+      "sum": "585447297526353793849945"
     },
     "eoa": {
       "count": 18646,
@@ -17,10 +17,6 @@
     }
   },
   "contracts": [
-    {
-      "account": "0x000000000004444c5dc75cB358380D2e3dE08A90",
-      "cap": "351307342815108856233421"
-    },
     {
       "account": "0x000000fee13a103A10D593b9AE06b3e05F2E7E1c",
       "cap": "4380409221847936"
@@ -78,14 +74,6 @@
       "cap": "69"
     },
     {
-      "account": "0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D",
-      "cap": "1"
-    },
-    {
-      "account": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
-      "cap": "313246373548240"
-    },
-    {
       "account": "0xD55B8f62f59160Ba1C7327284f35cb7B8b798B6F",
       "cap": "496836523646"
     },
@@ -107,14 +95,14 @@
     }
   ],
   "excludedTotal": "411849223197556649048007783",
-  "leafCount": 18697,
+  "leafCount": 18694,
   "legacyTotalSupply": "11751286309000000000000000000",
   "maxSupply": "13200000000000000000000000000",
   "migrationSupply": "12000000000000000000000000000",
   "reserveSupply": "1200000000000000000000000000",
-  "root": "0x7f0e703b7b4f582547eccf4d2af6b85976b554d2f12eead5d5ac4e0d6a1b8e93",
-  "treasury": "662441748983729181406807729",
-  "treeTotal": "11337558251016270818593192271",
+  "root": "0x0d30a495fb00e463dc9ba859a9274d4026b6ce3885b33d49b12349bff4172eee",
+  "treasury": "662793056326857536636589391",
+  "treeTotal": "11337206943673142463363410609",
   "unredeemable": [
     {
       "address": "0x000000000000000000000000000000000000dEaD",
@@ -122,10 +110,25 @@
       "reason": "Burn address: nobody can approve or claim"
     },
     {
+      "address": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+      "balance": "351307342815108856233421",
+      "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
+    },
+    {
       "address": "0xbB97e381F1d1e94ffa2A5844F6875e6146981009",
       "balance": "1876786995027426946496139",
       "reason": "Legacy token contract self-balance: nobody can approve or claim"
+    },
+    {
+      "address": "0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D",
+      "balance": "1",
+      "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
+    },
+    {
+      "address": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
+      "balance": "313246373548240",
+      "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
     }
   ],
-  "unredeemableTotal": "1878834786172532358799946"
+  "unredeemableTotal": "2230142129300887588581608"
 }

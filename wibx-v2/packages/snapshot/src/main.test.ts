@@ -392,8 +392,8 @@ describe('run snapshot / verify --block', () => {
         return codes[p.address.toLowerCase()];
       },
     }) as unknown as Rpc;
-  // A no code, B bytecode, D an EIP-7702 designator. Every getCode call is recorded.
-  const codes: Record<string, string> = { [B.toLowerCase()]: '0x6080604052', [D.toLowerCase()]: `0xef0100${'ab'.repeat(20)}` };
+  // A and B no code, D an EIP-7702 designator (no contract leaf, so no verdict is needed). Every getCode call is recorded.
+  const codes: Record<string, string> = { [D.toLowerCase()]: `0xef0100${'ab'.repeat(20)}` };
   const codeCalls: string[] = [];
   const DIR = join(SNAPSHOT_DIR, NS);
 
@@ -452,6 +452,17 @@ describe('run snapshot / verify --block', () => {
     expect(`${code} changed=${out.errors.join('\n').includes('hash changed between reads')} writes=${out.writes.length}`).toBe('1 changed=true writes=0');
   });
 
+  it('snapshot --block N exits 1 and writes nothing when a contract leaf has no verdict', async () => {
+    codes[B.toLowerCase()] = '0x6080604052';
+    try {
+      const { deps, out } = fakeDeps({}, chainRpc());
+      const code = await run(['snapshot', '--block', NS], deps);
+      expect(`${code} writes=${out.writes.length} named=${out.errors.join('\n').includes(`contract ${B} has no verdict in contract-verdicts.json`)}`).toBe('1 writes=0 named=true');
+    } finally {
+      delete codes[B.toLowerCase()];
+    }
+  });
+
   it('verify with both a path and --block resolves 2', async () => {
     const { deps, out } = fakeDeps({}, chainRpc());
     const code = await run(['verify', '/some/path.json', '--block', NS], deps);
@@ -481,6 +492,17 @@ describe('run snapshot / verify --block', () => {
     expect(`${code} failed=${err.includes(`${cmd} failed:`)} redacted=${err.includes('[ARCHIVE_RPC_URL]')} leak=${err.includes(SECRET_URL)} writes=${out.writes.length}`).toBe(
       '1 failed=true redacted=true leak=false writes=0',
     );
+  });
+
+  it('verify --block N rejects a meta.json without the sink address before any rpc, naming the cause', async () => {
+    const files = Object.fromEntries((await snap([], DIR)).out.writes);
+    const meta = join(DIR, 'meta.json');
+    const sink = '0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744';
+    const stripped = (files[meta] as string).replace(`    "${sink}",\n`, '');
+    const v = fakeDeps({ ...files, [meta]: stripped }, chainRpc(new Error('rpc must not be called')));
+    const code = await run(['verify', '--block', NS], v.deps);
+    const err = v.out.errors.join('\n');
+    expect(`${code} named=${err.includes(`${meta}: excluded lacks ${sink}`)} rpc=${err.includes('rpc must not be called')}`).toBe('1 named=true rpc=false');
   });
 
   it('verify --block with a missing out file resolves 1 and names that path', async () => {

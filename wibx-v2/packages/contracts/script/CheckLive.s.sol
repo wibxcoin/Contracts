@@ -9,7 +9,7 @@ import {Migrator} from "../src/Migrator.sol";
 import {ReserveVault} from "../src/ReserveVault.sol";
 
 /// Read-only live audit of a finalized deployment: the signers' review after the deploy (claims are open from the
-/// deploy block on). Sends nothing, writes nothing; run with `--sig "check()"` and an RPC only.
+/// deploy block on). Read-only: never broadcasts, writes nothing; run with `--sig "check()"` and an RPC only.
 contract CheckLive is Deploy {
     /// The finalized deployments/<chainId>.json.
     struct Deployment {
@@ -35,16 +35,21 @@ contract CheckLive is Deploy {
     error DeploymentCodeMismatch(address account);
     error LiveAccountBlocked(address account);
     error IncompleteRoleLogs(uint256 count);
+    error UnexpectedBlockedAccount(address account);
+    error IncompleteBlockedLogs(uint256 count);
     error UseCheckSig();
 
     bytes32 internal constant MIGRATED = keccak256("Migrated(address,uint256,uint256)");
+    bytes32 internal constant BLOCKED = keccak256("Blocked(address)");
 
-    function check() external view {
+    function check() external {
         Config memory c = _config();
         Inputs memory i = _inputs(c.snapshotBlock);
-        // The repo's inputs are what is checked, so the deploy's pins run again: metaBlock, treasury, a
-        // non-empty excluded.json and the pinned HACKER in it. _checkBlocked then proves HACKER blocked.
+        // The repo's inputs are what is checked, so the deploy's pins run again: the meta.json pin, the block, the
+        // treasury, and a non-empty list from the pinned artifact with HACKER and SINK in it. _checkBlocked then
+        // proves them blocked. Block N on the chain in use must also carry the artifact's hash.
         _preflightInputs(c, i);
+        _preflightBlockHash(i);
         Deployment memory d = _deployment();
         if (d.safe != c.safe) revert DeploymentSafeMismatch(c.safe, d.safe);
         if (d.root != i.root) revert DeploymentRootMismatch(i.root, d.root);
@@ -140,6 +145,33 @@ contract CheckLive is Deploy {
         // A blocked Migrator means claims are stopped (WBX._update checks the minting sender).
         if (wbx.isBlocked(address(d.migrator))) revert LiveAccountBlocked(address(d.migrator));
         if (wbx.isBlocked(safe)) revert LiveAccountBlocked(safe);
+        _checkBlockedSet(i, d);
+    }
+
+    /// Exact blocked set without enumeration: the only accounts blocked are the pinned artifact's `excluded`
+    /// (i.blocked). Every block emitted a Blocked event (the constructor's included), so the logs since the deploy
+    /// bound the candidates and isBlocked decides who is still blocked: blocked and later unblocked passes. The
+    /// excluded themselves are proved blocked by _checkBlocked. Fail closed on an incomplete log set: each excluded
+    /// account must appear in the logs, or an empty or truncated result (pruned receipts, an index behind the state
+    /// node) would hide an extra block. A block after the last excluded one is seen only if the index reached the
+    /// forked block, so the RUNBOOK pins the fork to the finalized block.
+    function _checkBlockedSet(Inputs memory i, Deployment memory d) internal view {
+        Vm.EthGetLogs[] memory logs = _logs(address(d.wbx), BLOCKED, d.deployBlock);
+        bool[] memory seen = new bool[](i.blocked.length);
+        for (uint256 k = 0; k < logs.length; ++k) {
+            address account = address(uint160(uint256(logs[k].topics[1])));
+            bool expected;
+            for (uint256 e = 0; e < i.blocked.length; ++e) {
+                if (i.blocked[e] == account) {
+                    seen[e] = true;
+                    expected = true;
+                }
+            }
+            if (!expected && d.wbx.isBlocked(account)) revert UnexpectedBlockedAccount(account);
+        }
+        for (uint256 k = 0; k < seen.length; ++k) {
+            if (!seen[k]) revert IncompleteBlockedLogs(logs.length);
+        }
     }
 
     /// Exact membership without enumeration: the only members are the Safe's three roles, and any other (role,

@@ -53,6 +53,10 @@ export const UNREDEEMABLE: readonly Excluded[] = parseExcluded(
   EXCLUDED,
 );
 
+// The two incident addresses (sink, hacker), lowercase order. Pinned here and in Deploy.s.sol, never edited
+// together with excluded.json: dropping one makes verifyMeta fail naming it.
+export const INCIDENT: readonly Address[] = ['0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744', '0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478'];
+
 export function applyExclusions<T extends readonly [string, bigint]>(
   entries: ReadonlyArray<T>,
   excluded: ReadonlyArray<{ address: string }> = EXCLUDED,

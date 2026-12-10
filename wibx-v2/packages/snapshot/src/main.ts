@@ -11,7 +11,7 @@ import { type BlockRef, createRpc, DEFAULT_RPC_URL, type Rpc, resolveBlock } fro
 import { SHARD_KEYS } from './shards.ts';
 import { snapshot } from './snapshot.ts';
 import { LABELS, renderTaintMd, traceTaint } from './taint.ts';
-import { verifyFixture } from './verify.ts';
+import { verifyFixture, verifyMeta } from './verify.ts';
 
 export type Deps = {
   readFile(path: string): string;
@@ -155,8 +155,8 @@ export async function run(argv: string[], deps: Deps = defaultDeps): Promise<num
       deps.error(USAGE);
       return 2;
     }
-    // Read every root-relevant file and load tree.json (load validates every leaf and node) BEFORE the chain
-    // work, so a missing or malformed file fails in seconds, not after minutes of RPC; each missing path is
+    // Read every root-relevant file, check meta.json against its schema (verifyMeta) and load tree.json (load
+    // validates every leaf and node) BEFORE the chain work, so a missing or malformed file fails in seconds, not after minutes of RPC; each missing path is
     // named. Then regenerate from the chain and byte-compare. Called without the report option: report.* depends
     // only on classification (about 12 min of getCode) and never on the root, so it is neither rebuilt nor compared.
     // A malformed file throws into withRpc: exit 1.
@@ -173,6 +173,10 @@ export async function run(argv: string[], deps: Deps = defaultDeps): Promise<num
       }
       for (const m of missing) deps.error(m);
       if (missing.length > 0) return 1;
+      // The meta on disk is untrusted until it passes its own schema, before any chain read.
+      const metaProblems = verifyMeta(disk['meta.json'] as string);
+      for (const p of metaProblems) deps.error(`${join(dir, 'meta.json')}: ${p}`);
+      if (metaProblems.length > 0) return 1;
       const tree = StandardMerkleTree.load(JSON.parse(disk['tree.json'] as string) as Parameters<typeof StandardMerkleTree.load>[0]);
       const metaRoot = (JSON.parse(disk['meta.json'] as string) as { root: unknown }).root;
       const { files, summary } = await snapshot(rpc, bn);

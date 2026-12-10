@@ -2,11 +2,13 @@
 # DEP-04 mainnet deploy of ReserveVault, WBX and Migrator (pnpm --filter @wibx/contracts deploy:mainnet). Phase 8 runs it; never Nx.
 # Signer: the Ledger only (--ledger --sender). This file reads no signing key from the environment or disk.
 #
-# Normal run: one Ledger-signed broadcast of script/Deploy.s.sol, then finalize_deployment from the receipts,
-# then Sourcify + Etherscan V2 verification, each confirmed independently on the explorer. Any failure exits
-# non-zero. A previous mainnet broadcast or a finalized deployments/1.json is never broadcast again.
+# Normal run: one Ledger-signed broadcast of script/Deploy.s.sol, which writes a draft (deployments/drafts/),
+# then finalize_deployment makes deployments/1.json from that draft and the receipts, then Sourcify + Etherscan V2
+# verification, each confirmed independently on the explorer. Any failure exits non-zero. A previous mainnet
+# broadcast or an existing deployments/1.json is never broadcast again.
 # VERIFY_ONLY=1: re-verify a finalized deployments/1.json without broadcasting.
-# RESUME=1: finish a partial broadcast (forge --resume, same signer/flags), then finalize and verify.
+# RESUME=1: finish a partial broadcast (forge --resume, same signer/flags), then finalize and verify; the draft
+# must match the recorded broadcast, checked before the Ledger.
 #
 # Env: DEPLOYER (Ledger address), ETHERSCAN_API_KEY, MAINNET_RPC_URL, optional DEPLOYER_HD_PATH (Ledger path).
 # forge's own errors can print the resolved RPC endpoint: do not share this terminal or its log (Phase 8 runbook).
@@ -91,8 +93,8 @@ confirm_inputs() {
   snap=$(jq -er .snapshotBlock script/config/1.json) || fail "cannot read script/config/1.json"
   echo "commit $(git rev-parse HEAD), deployer $DEPLOYER"
   jq . script/config/1.json
-  # The vault Safe's owner set is not pinned in the config, so the operator sees both Safes' on-chain owners and
-  # threshold here. Typing DEPLOY below is the check that the vault's owners are the intended ones.
+  # The preflight already compared both Safes with the pinned owner lists; the on-chain owners and threshold shown
+  # here are the last look before typing DEPLOY.
   for k in safe vaultSafe; do
     s=$(jq -er ".$k" script/config/1.json) || fail "cannot read $k from script/config/1.json"
     th=$(ETH_RPC_URL="$MAINNET_RPC_URL" cast call "$s" 'getThreshold()(uint256)') \
@@ -101,24 +103,28 @@ confirm_inputs() {
       || fail "cannot read the owners of $k $s"
     echo "$k $s on-chain threshold $th, owners $ow"
   done
-  jq '{block, root, treeTotal, treasury}' "../snapshot/out/$snap/meta.json" || fail "cannot read the snapshot meta"
-  echo "initially blocked:"; jq -r '.[].address' ../snapshot/excluded.json || fail "cannot read excluded.json"
+  jq '{block, blockHash, root, treeTotal, treasury}' "../snapshot/out/$snap/meta.json" || fail "cannot read the snapshot meta"
+  echo "initially blocked (meta.json excluded):"
+  jq -er '.excluded[]' "../snapshot/out/$snap/meta.json" || fail "cannot read the excluded list of the snapshot meta"
+  echo "out of the tree, not blocked (meta.json unredeemable):"
+  jq -er '.unredeemable[]' "../snapshot/out/$snap/meta.json" || fail "cannot read the unredeemable list of the snapshot meta"
   read -r -p "type DEPLOY to sign with the Ledger: " a || a=""
   [ "$a" = DEPLOY ] || fail "aborted by the operator"
 }
 
 RESUME_HINT="finish it with RESUME=1, or re-verify with VERIFY_ONLY=1"
 if [ "${RESUME:-}" = 1 ]; then
-  # --resume does not re-simulate: the deployments JSON is the one that broadcast's simulation wrote.
+  # --resume does not re-simulate: what counts is the draft the recorded broadcast wrote, checked against $R here,
+  # before the operator is taken to the Ledger.
   [ -f "$R" ] || fail "RESUME=1 needs a previous mainnet broadcast ($R)"
-  jq -e '.deployBlock == "0"' "$J" >/dev/null 2>&1 || fail "RESUME=1 needs that broadcast's unfinalized $J"
+  [ ! -e "$J" ] || fail "$J already exists; never broadcast twice: re-verify with VERIFY_ONLY=1"
+  D=$(draft_path_for_run 1 "$R") || fail "RESUME=1 refused: cannot name the draft of the broadcast in $R"
+  draft_matches_run "$D" "$R" 1 || fail "RESUME=1 refused: $D does not match the recorded broadcast $R"
   confirm_inputs
   forge_deploy --resume
 else
   [ ! -e "$R" ] || fail "a mainnet broadcast already exists ($R); never broadcast twice: $RESUME_HINT"
-  if [ -f "$J" ] && ! jq -e '.deployBlock == "0"' "$J" >/dev/null 2>&1; then
-    fail "$J is finalized or unreadable; never broadcast twice: $RESUME_HINT"
-  fi
+  [ ! -e "$J" ] || fail "$J already exists; never broadcast twice: $RESUME_HINT"
   confirm_inputs
   forge_deploy
 fi

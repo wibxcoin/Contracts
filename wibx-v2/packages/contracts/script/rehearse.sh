@@ -6,7 +6,11 @@
 # with no treasury Safe tx. The read-only CheckLive.check() runs on the fork as the signers' review after the deploy.
 # Writes script/config/31337.json and deployments/31337.json (both committed: the Phase 7 dApp input).
 # A run that stops before "rehearsal OK" (failure, Ctrl-C, SIGTERM) puts both files back as they were at its start.
-# Never touches chain-1 files: anvil runs with --chain-id 31337 and every file name is per chain id.
+# Touches no chain-1 file: anvil runs with --chain-id 31337 and it deletes only 31337-named drafts and dry-runs. It also
+# refuses to start while a mainnet broadcast (broadcast/Deploy.s.sol/1/run-latest.json) has no deployments/1.json: that
+# run and its draft are the only input finalize and RESUME=1 accept. The run-latest.json is untracked until deploy.sh's
+# audit-trail commit and the draft is gitignored; neither can be regenerated. The draft alone does not count (see the
+# RUNBOOK, Step 11, for the orphan draft).
 #
 # Env: MAINNET_RPC_URL / ARCHIVE_RPC_URL (archive RPC, empty = unset), FORK_BLOCK (number or "finalized";
 # default = RECENT in test/Migrator.fork.t.sol), ANVIL_PORT (default 8545), SNAPSHOT_BLOCK (default 26438039),
@@ -16,6 +20,13 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "rehearse: $*" >&2; exit 1; }
 for t in forge cast anvil jq node; do command -v "$t" >/dev/null 2>&1 || fail "$t not found"; done
+
+# Advisory: rehearse deletes only 31337 paths, so it could not damage a mainnet broadcast. The guard keeps the
+# rehearsal from running on top of a half-finished mainnet deploy. The message gives no removal advice: see RUNBOOK Step 11.
+MAINNET_RUN=broadcast/Deploy.s.sol/1/run-latest.json
+if [ -e "$MAINNET_RUN" ] && [ ! -e deployments/1.json ]; then
+  fail "unfinalized mainnet broadcast: $MAINNET_RUN exists but deployments/1.json does not. Treat it as a real broadcast: STOP and escalate (finalize with RESUME=1 only as RUNBOOK Step 11 says). Never delete the draft or broadcast/Deploy.s.sol/1/ (rehearse never deletes them)"
+fi
 
 RPC="${MAINNET_RPC_URL:-${ARCHIVE_RPC_URL:-https://mainnet.gateway.tenderly.co}}"
 case "${FORK_BLOCK:-}" in
@@ -102,9 +113,10 @@ VOWNER3=0x976EA74026E726554dB657fA54763abd0C3a0aa9
 
 # Each run starts on a fresh fork: drop the previous rehearsal broadcasts (gitignored) so every
 # run-latest.json read below comes from this run, and the committed finalized deployments/31337.json, which
-# Deploy.s.sol refuses to overwrite (this run regenerates it; the CI drift check compares).
+# finalize_deployment refuses to overwrite (this run regenerates it; the CI drift check compares). The old 31337 draft
+# and dry-run files go too, so the draft finalized below is this run's. Chain-1 files are never listed here.
 rm -rf broadcast/RehearsalSafe.s.sol/31337 broadcast/Deploy.s.sol/31337 broadcast/VaultRehearsal.s.sol/31337
-rm -f deployments/31337.json
+rm -f deployments/31337.json deployments/drafts/31337-*.json deployments/dry-run/31337.json
 
 forge script script/RehearsalSafe.s.sol --sig "run(address[],address[],uint256)" "[$OWNER1,$OWNER2,$OWNER3]" \
   "[$VOWNER1,$VOWNER2,$VOWNER3]" "$SNAP" \

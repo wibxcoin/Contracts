@@ -10,7 +10,7 @@
     "coverage": "forge coverage --no-match-path 'test/*.fork.t.sol' && node -e \"const f=require('./coverage-gaps.json').files;if(Object.keys(f).length){console.error(JSON.stringify(f,null,2));process.exit(1)}\"",
     "slither": "[ \"$(slither --version)\" = 0.11.6 ] &&FOUNDRY_OUT=.slither/out FOUNDRY_CACHE_PATH=.slither/cache slither . --filter-paths \"$(pwd -P)/(dependencies|test|script)/\"",
     "halmos": "[ \"$(halmos --version)\" = \"halmos 0.3.3\" ] && FOUNDRY_DYNAMIC_TEST_LINKING=false FOUNDRY_OUT=.halmos/out FOUNDRY_CACHE_PATH=.halmos/cache halmos --forge-build-out .halmos/out --contract ReserveVaultHalmosTest",
-    "erc7730": "[ \"$(\"$(sed -n '1s/^#!//p' \"$(command -v erc7730)\")\" -c 'import importlib.metadata as m;print(m.version(\"erc7730\"))')\" = 1.0.13 ] && erc7730 lint --v2 erc7730/calldata-Migrator.json erc7730/calldata-WBX.json erc7730/eip712-permit-WBX.json",
+    "erc7730": "[ \"$(\"$(sed -n '1s/^#!//p' \"$(command -v erc7730)\")\" -c 'import importlib.metadata as m;print(m.version(\"erc7730\"))')\" = 1.0.13 ] && erc7730 lint --v2 erc7730/calldata-Migrator.json erc7730/calldata-ReserveVault.json erc7730/calldata-WBX.json erc7730/eip712-permit-WBX.json",
     "deploy:mainnet": "bash script/deploy.sh",
     "rehearse": "bash script/rehearse.sh"
   },

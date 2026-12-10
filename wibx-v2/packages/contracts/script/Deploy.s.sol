@@ -2,7 +2,7 @@
 pragma solidity 0.8.38;
 
 import {Script} from "forge-std/Script.sol";
-import {Vm} from "forge-std/Vm.sol";
+import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {WBX} from "../src/WBX.sol";
 import {Migrator} from "../src/Migrator.sol";
 import {ReserveVault} from "../src/ReserveVault.sol";
@@ -70,6 +70,10 @@ address constant SAFE_FALLBACK_HANDLER = 0xfd0732Dc9E303f09fCEf3a7388Ad10A83459E
 bytes32 constant SAFE_PROXY_CODEHASH = 0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c;
 // keccak256("guard_manager.guard.address")
 bytes32 constant SAFE_GUARD_SLOT = 0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8;
+// Where a Safe keeps its fallback handler.
+bytes32 constant SAFE_FALLBACK_HANDLER_SLOT = keccak256("fallback_manager.handler.address");
+// Runtime of the canonical 1.4.1 fallback handler.
+bytes32 constant SAFE_FALLBACK_HANDLER_CODEHASH = 0x7c6007a5d711cea8dfd5d91f5940ec29c7f200fe511eb1fc1397b367af3c42f9;
 address constant SAFE_SENTINEL = address(0x1);
 // The vault beneficiary, pinned independently of script/config/<chainId>.json: the preflight compares the config to it.
 address constant BENEFICIARY = 0xC1AB0c708aA638aD492D99383217C033f0eeaB95;
@@ -85,6 +89,8 @@ contract Deploy is Script {
         uint256 snapshotBlock;
         address vaultSafe;
         address beneficiary;
+        address[] vaultOwners;
+        bytes32 manifestHash;
     }
 
     struct Inputs {
@@ -93,12 +99,17 @@ contract Deploy is Script {
         uint256 treasury;
         uint256 metaBlock;
         address[] blocked;
+        bytes32 metaHash;
+        bytes32 blockHash;
     }
 
     // Names differ from the WBX constructor errors: a match proves the script refused before broadcasting.
     error DeployerIsSafe(address deployer);
     error DeployerNonceMismatch(uint256 expected, uint256 actual);
     error DeployerNoncePending(uint256 confirmed, uint256 pending);
+    error PendingNonceInvalid(string raw);
+    error SnapshotBlockInvalid(string raw);
+    error SnapshotBlockHashMismatch(uint256 blockN, bytes32 expected, string actual);
     error DeployerIs7702Delegated(address deployer);
     error SafeWithoutCode(address safe);
     error SafeIs7702Delegated(address safe);
@@ -106,6 +117,8 @@ contract Deploy is Script {
     error SafeUnknownSingleton(address safe, address singleton);
     error SafeHasModules(address safe);
     error SafeHasGuard(address safe, address guard);
+    error SafeFallbackHandlerNotAllowed(address safe, address handler);
+    error SafeFallbackHandlerCodehash(address safe, bytes32 codehash);
     error OwnerCountMismatch(uint256 expected, uint256 actual);
     error OwnerNotExpected(address owner);
     error DeployerIsOwner(address deployer);
@@ -117,8 +130,12 @@ contract Deploy is Script {
     error TreasuryMismatch(uint256 expected, uint256 actual);
     error NoBlockedAccounts();
     error HackerNotExcluded();
+    error ManifestHashMismatch(bytes32 pinned, bytes32 actual);
+    error SinkNotExcluded();
     error VaultSafeIsTreasurySafe(address safe);
     error VaultSafeSameOwners(address vaultSafe);
+    error VaultOwnersNotPinned(uint256 count);
+    error VaultOwnersDuplicate(address owner);
     error BeneficiaryNotPinned(address expected, address actual);
     error BeneficiaryExcluded(address beneficiary);
     // Postflight: the deployed state, judged after the broadcast and before the JSON is written.
@@ -128,6 +145,8 @@ contract Deploy is Script {
     error MigratorWrongToken(address token);
     error MigratorWrongRoot(bytes32 expected, bytes32 actual);
     error WbxWrongMigrator(address expected, address actual);
+    error WbxWrongReserveVault(address expected, address actual);
+    error VaultWrongMigrator(address expected, address actual);
     error FinalNonceMismatch(uint256 expected, uint256 actual);
     error WrongDefaultAdmin(address admin);
     error WrongAdminDelay(uint48 delay);
@@ -155,8 +174,10 @@ contract Deploy is Script {
     bytes32 internal constant ROLE_GRANTED = keccak256("RoleGranted(bytes32,address,address)");
     bytes32 internal constant ROLE_REVOKED = keccak256("RoleRevoked(bytes32,address,address)");
     uint48 internal constant ADMIN_DELAY = 2 days; // repeats WBX's constructor value; WrongAdminDelay compares
-    // Mercado Bitcoin incident wallet, pinned independently of excluded.json (the artifact being checked).
+    // Mercado Bitcoin incident wallet, pinned independently of meta.json (the artifact being checked).
     address internal constant HACKER = 0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478;
+    // The hacker's sink: excluded at N, blocked from the constructor; pinned here like HACKER.
+    address internal constant SINK = 0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744;
 
     // Storage, so DeployHarness (test/) can repoint them.
     string internal configDir = "./script/config/";
@@ -170,11 +191,12 @@ contract Deploy is Script {
         _preflightSafe(c, deployer); // every check runs before anything is broadcast
         _preflightDeployer(deployer);
         _preflightInputs(c, i);
+        _preflightBlockHash(i);
         _checkVaultSafe(c, deployer);
         (address wbxAt, address migratorAt) = _predicted(deployer, c.deployerNonce);
         vm.recordLogs(); // only the three deploys (vault, WBX, Migrator) are recorded
         vm.startBroadcast(deployer);
-        vault = new ReserveVault(IERC20(wbxAt), c.vaultSafe, c.beneficiary);
+        vault = new ReserveVault(IERC20(wbxAt), c.vaultSafe, c.beneficiary, migratorAt);
         wbx = new WBX(c.safe, address(vault), migratorAt, i.treeTotal, i.blocked);
         migrator = new Migrator(wbx, i.root);
         vm.stopBroadcast();
@@ -213,7 +235,8 @@ contract Deploy is Script {
         if (n != c.deployerNonce + 3) revert FinalNonceMismatch(c.deployerNonce + 3, n);
     }
 
-    /// The vault's whole state, shared with CheckLive. Its balance is compared with the RESERVE_SUPPLY constant
+    /// The vault's whole state, shared with CheckLive. The getters are the proof for the immutables (TOKEN, MIGRATOR):
+    /// `_checkCode` masks their PUSH32 operands. Its balance is compared with the RESERVE_SUPPLY constant
     /// here and only here, and no supply formula reads it. `exact` (the deploy, where nobody holds WBX yet) wants
     /// equality; CheckLive passes false: after go-live any holder can donate to the vault, so only a shortfall
     /// (the first withdraw) is refused.
@@ -225,6 +248,11 @@ contract Deploy is Script {
         if (vault.beneficiaryLocked()) revert VaultBeneficiaryLocked();
         address token = address(vault.TOKEN());
         if (token != address(wbx)) revert VaultWrongToken(token);
+        address wbxVault = wbx.RESERVE_VAULT();
+        if (wbxVault != address(vault)) revert WbxWrongReserveVault(address(vault), wbxVault);
+        address migrator = wbx.MIGRATOR();
+        address vaultMigrator = vault.MIGRATOR();
+        if (vaultMigrator != migrator) revert VaultWrongMigrator(migrator, vaultMigrator);
         address beneficiary = vault.beneficiary();
         if (beneficiary != BENEFICIARY) revert VaultWrongBeneficiary(BENEFICIARY, beneficiary);
         if (wbx.isBlocked(address(vault))) revert VaultBlocked(address(vault));
@@ -318,14 +346,78 @@ contract Deploy is Script {
         if (bytes3(deployer.code) == bytes3(hex"ef0100")) revert DeployerIs7702Delegated(deployer);
     }
 
-    /// The pending-pool nonce, from the fork's RPC. DeployHarness (test/) overrides it: the base needs a fork.
+    /// The pending-pool nonce, from the fork's RPC, read as the raw JSON text (vm.rpcJson) so the type and any leading
+    /// zeros stay visible to _parseQuantity. DeployHarness (test/) overrides it: the base needs a fork.
     function _pendingNonce(address a) internal virtual returns (uint256) {
-        return _quantity(vm.rpc("eth_getTransactionCount", string.concat('["', vm.toString(a), '","pending"]')));
+        return _parseQuantity(vm.rpcJson("eth_getTransactionCount", string.concat('["', vm.toString(a), '","pending"]')));
     }
 
-    /// vm.rpc returns a JSON-RPC quantity as minimal big-endian bytes (0x01, 0x0100...).
-    function _quantity(bytes memory q) internal pure returns (uint256) {
-        return uint256(bytes32(q)) >> (256 - 8 * q.length);
+    /// The raw JSON `result` of a pending-nonce read: `"0x` + 1 to 16 lowercase hex digits + `"`, no leading zero
+    /// except exactly `"0x0"`, below 2^64 - 1. Anything else reverts PendingNonceInvalid(raw).
+    function _parseQuantity(string memory raw) internal pure returns (uint256 n) {
+        bytes memory b = bytes(raw);
+        if (b.length < 5) revert PendingNonceInvalid(raw);
+        if (b.length > 20) revert PendingNonceInvalid(raw);
+        if (b[0] != '"') revert PendingNonceInvalid(raw);
+        if (b[1] != "0") revert PendingNonceInvalid(raw);
+        if (b[2] != "x") revert PendingNonceInvalid(raw);
+        if (b[b.length - 1] != '"') revert PendingNonceInvalid(raw);
+        if (b[3] == "0") {
+            if (b.length != 5) revert PendingNonceInvalid(raw);
+        }
+        for (uint256 k = 3; k < b.length - 1; ++k) {
+            uint8 c = uint8(b[k]);
+            uint256 d;
+            if (c >= 0x30 && c <= 0x39) d = c - 0x30;
+            else if (c >= 0x61 && c <= 0x66) d = c - 0x57;
+            else revert PendingNonceInvalid(raw);
+            n = n * 16 + d;
+        }
+        if (n >= type(uint64).max) revert PendingNonceInvalid(raw);
+    }
+
+    /// Block `n` as the RPC in use returns it, the raw JSON text of `eth_getBlockByNumber` (vm.rpcJson), so the type
+    /// of every field stays visible to _parseBlockHash. DeployHarness (test/) overrides it: the base needs a fork.
+    function _blockHashOf(uint256 n) internal virtual returns (string memory) {
+        return vm.rpcJson("eth_getBlockByNumber", string.concat('["', _hexQuantity(n), '",false]'));
+    }
+
+    /// The minimal lowercase hex quantity the JSON-RPC spec asks for: `0x` + digits, no leading zero, `0x0` for zero.
+    function _hexQuantity(uint256 n) internal pure returns (string memory) {
+        if (n == 0) return "0x0";
+        uint256 len;
+        for (uint256 t = n; t != 0; t >>= 4) {
+            ++len;
+        }
+        bytes memory out = new bytes(len + 2);
+        out[0] = "0";
+        out[1] = "x";
+        bytes16 digits = "0123456789abcdef";
+        for (uint256 k = len + 1; k >= 2; --k) {
+            out[k] = digits[n & 15];
+            n >>= 4;
+        }
+        return string(out);
+    }
+
+    /// The raw JSON `result` of eth_getBlockByNumber(n): an object whose `.number` is exactly _hexQuantity(n) and whose
+    /// `.hash` is exactly the lowercase text of `want`. Anything else reverts: SnapshotBlockInvalid(raw) for a
+    /// response that is not that block (`null` for an unknown block, an array, a missing or non-canonical `.number`),
+    /// SnapshotBlockHashMismatch for a block with another hash. Strings are compared as text: no case folding.
+    function _parseBlockHash(string memory raw, uint256 n, bytes32 want) internal view {
+        bytes memory b = bytes(raw);
+        if (b.length == 0) revert SnapshotBlockInvalid(raw);
+        if (b[0] != "{") revert SnapshotBlockInvalid(raw);
+        if (!vm.keyExistsJson(raw, ".hash")) revert SnapshotBlockInvalid(raw);
+        if (!vm.keyExistsJson(raw, ".number")) revert SnapshotBlockInvalid(raw);
+        if (!_eq(vm.parseJsonString(raw, ".number"), _hexQuantity(n))) revert SnapshotBlockInvalid(raw);
+        string memory got = vm.parseJsonString(raw, ".hash");
+        if (!_eq(got, vm.toString(want))) revert SnapshotBlockHashMismatch(n, want, got);
+    }
+
+    /// The artifact's block must be the chain's block: the pin of meta.json fixes the bytes, this fixes the block.
+    function _preflightBlockHash(Inputs memory i) internal {
+        _parseBlockHash(_blockHashOf(i.metaBlock), i.metaBlock, i.blockHash);
     }
 
     function _preflightSafe(Config memory c, address deployer) internal view {
@@ -342,18 +434,22 @@ contract Deploy is Script {
         _checkOwnersAndThreshold(c.safe, c.owners, c.threshold, deployer);
     }
 
-    /// The vault Safe: the same canonical-Safe checks, exactly 3 owners and threshold 2 read from the chain (the config
-    /// names no owners), a Safe other than the treasury's, and an owner set that is not the treasury's. Shared with
-    /// CheckLive. Only an identical set is refused: a partial overlap is a go-live decision for the RUNBOOK.
+    /// The vault Safe: the same canonical-Safe checks, a Safe other than the treasury's, and its owners compared with
+    /// the pinned `vaultOwners` of the config (taken from the vault signer acceptance table, never from the Safe
+    /// itself): exactly 3, no repeats, same set in any order, threshold 2. Shared with CheckLive. Two or more owners
+    /// shared with the treasury Safe (the threshold of both) are refused: they would sign on both Safes alone. One
+    /// shared owner is allowed and recorded in the RUNBOOK.
     function _checkVaultSafe(Config memory c, address deployer) internal view {
         if (c.vaultSafe == c.safe) revert VaultSafeIsTreasurySafe(c.safe);
         _checkSafeShape(c.vaultSafe, deployer);
-        address[] memory owners = ISafe(c.vaultSafe).getOwners();
-        if (owners.length != VAULT_OWNERS) revert OwnerCountMismatch(VAULT_OWNERS, owners.length);
-        _checkOwnersAndThreshold(c.vaultSafe, owners, VAULT_THRESHOLD, deployer);
-        if (_sameSet(owners, ISafe(c.safe).getOwners())) revert VaultSafeSameOwners(c.vaultSafe);
+        if (c.vaultOwners.length != VAULT_OWNERS) revert VaultOwnersNotPinned(c.vaultOwners.length);
+        _requireUnique(c.vaultOwners);
+        _checkOwnersAndThreshold(c.vaultSafe, c.vaultOwners, VAULT_THRESHOLD, deployer);
+        if (_sharedOwners(c.owners, c.vaultOwners) >= VAULT_THRESHOLD) revert VaultSafeSameOwners(c.vaultSafe);
     }
 
+    /// Canonical proxy, no modules, no guard, and a fallback handler that is zero or the canonical one with its pinned
+    /// runtime: a handler runs with the Safe as msg.sender, so any other address (even one with no code yet) is refused.
     function _checkSafeShape(address safe, address deployer) internal view {
         if (safe == deployer) revert DeployerIsSafe(deployer);
         bytes memory code = safe.code;
@@ -369,6 +465,13 @@ contract Deploy is Script {
         if (modules.length != 0) revert SafeHasModules(safe);
         address guard = address(uint160(uint256(vm.load(safe, SAFE_GUARD_SLOT))));
         if (guard != address(0)) revert SafeHasGuard(safe, guard);
+        address handler = address(uint160(uint256(vm.load(safe, SAFE_FALLBACK_HANDLER_SLOT))));
+        if (handler != address(0)) {
+            if (handler != SAFE_FALLBACK_HANDLER) revert SafeFallbackHandlerNotAllowed(safe, handler);
+            if (handler.codehash != SAFE_FALLBACK_HANDLER_CODEHASH) {
+                revert SafeFallbackHandlerCodehash(safe, handler.codehash);
+            }
+        }
     }
 
     function _checkOwnersAndThreshold(address safe, address[] memory expected, uint256 expectedThreshold, address deployer)
@@ -381,17 +484,21 @@ contract Deploy is Script {
         if (threshold < 2) revert ThresholdTooLow(threshold);
     }
 
-    /// Zero and cap first, so the treasury subtraction cannot underflow.
+    /// The manifest pin first: the hash of the meta.json bytes covers every value in it, so a changed byte, root,
+    /// total or list stops here with the cause. The rules after it name the cause for a re-pinned artifact.
+    /// Zero and cap come before the treasury subtraction, so it cannot underflow.
     function _preflightInputs(Config memory c, Inputs memory i) internal pure {
+        if (i.metaHash != c.manifestHash) revert ManifestHashMismatch(c.manifestHash, i.metaHash);
         if (i.metaBlock != c.snapshotBlock) revert SnapshotBlockMismatch(c.snapshotBlock, i.metaBlock);
         if (i.treeTotal == 0) revert TreeTotalZero();
         if (i.treeTotal > MIGRATION_SUPPLY) revert TreeTotalAboveCap(i.treeTotal, MIGRATION_SUPPLY);
         if (i.treasury != MIGRATION_SUPPLY - i.treeTotal) {
             revert TreasuryMismatch(MIGRATION_SUPPLY - i.treeTotal, i.treasury);
         }
-        // A truncated excluded.json would deploy with the hacker unblocked. _checkBlocked then covers it.
+        // A truncated list would deploy with the hacker unblocked. _checkBlocked then covers it.
         if (i.blocked.length == 0) revert NoBlockedAccounts();
         if (!_contains(i.blocked, HACKER)) revert HackerNotExcluded();
+        if (!_contains(i.blocked, SINK)) revert SinkNotExcluded();
         // The literal is the pin; the config only makes it visible. Excluded means blocked at deploy: no withdraw lands.
         if (c.beneficiary != BENEFICIARY) revert BeneficiaryNotPinned(BENEFICIARY, c.beneficiary);
         if (_contains(i.blocked, c.beneficiary)) revert BeneficiaryExcluded(c.beneficiary);
@@ -407,13 +514,19 @@ contract Deploy is Script {
         }
     }
 
-    /// Equal sets in any order (Safe owners are unique).
-    function _sameSet(address[] memory a, address[] memory b) internal pure returns (bool) {
-        if (a.length != b.length) return false;
-        for (uint256 k = 0; k < a.length; ++k) {
-            if (!_contains(b, a[k])) return false;
+    function _requireUnique(address[] memory list) internal pure {
+        for (uint256 k = 0; k < list.length; ++k) {
+            for (uint256 m = k + 1; m < list.length; ++m) {
+                if (list[k] == list[m]) revert VaultOwnersDuplicate(list[k]);
+            }
         }
-        return true;
+    }
+
+    /// How many of `b` are in `a`; Safe owners are unique, so the count is exact.
+    function _sharedOwners(address[] memory a, address[] memory b) internal pure returns (uint256 n) {
+        for (uint256 k = 0; k < b.length; ++k) {
+            if (_contains(a, b[k])) ++n;
+        }
     }
 
     function _contains(address[] memory list, address a) internal pure returns (bool) {
@@ -432,29 +545,80 @@ contract Deploy is Script {
         c.snapshotBlock = vm.parseJsonUint(j, ".snapshotBlock");
         c.vaultSafe = vm.parseJsonAddress(j, ".vaultSafe");
         c.beneficiary = vm.parseJsonAddress(j, ".beneficiary");
+        // Not validated here: the preflight and CheckLive judge it, so a placeholder config still reads.
+        c.vaultOwners = vm.parseJsonAddressArray(j, ".vaultOwners");
+        c.manifestHash = vm.parseJsonBytes32(j, ".manifestHash"); // required: a config without the pin does not load
     }
 
+    /// The one read of meta.json: the harness overrides it to prove the parse goes through the bytes the pin hashes.
+    function _readMeta(string memory path) internal view virtual returns (bytes memory) {
+        return vm.readFileBinary(path);
+    }
+
+    /// meta.json is the only source of the deploy's inputs, the blocklist included. The config pins the keccak256 of its
+    /// bytes (the file is `text eol=lf` in git), so a changed value, a reformat or a changed list fails the pin first.
+    /// The reviewed exclusion list is only an input of the generator and is never read here.
     function _inputs(uint256 snapshotBlock) internal view returns (Inputs memory i) {
-        string memory m = vm.readFile(string.concat(snapshotDir, "out/", vm.toString(snapshotBlock), "/meta.json"));
+        string memory path = string.concat(snapshotDir, "out/", vm.toString(snapshotBlock), "/meta.json");
+        bytes memory raw = _readMeta(path);
+        i.metaHash = keccak256(raw);
+        string memory m = string(raw); // parse exactly the bytes the pin hashed
         i.root = vm.parseJsonBytes32(m, ".root");
         i.treeTotal = vm.parseJsonUint(m, ".treeTotal"); // decimal strings parse exactly
         i.treasury = vm.parseJsonUint(m, ".treasury");
         i.metaBlock = vm.parseJsonUint(m, ".block");
-        i.blocked = _excluded(vm.readFile(string.concat(snapshotDir, "excluded.json")));
+        i.blockHash = vm.parseJsonBytes32(m, ".blockHash");
+        // An empty list is spelled out: it never depends on how the cheatcode decodes `[]`.
+        i.blocked = vm.keyExistsJson(m, ".excluded[0]") ? vm.parseJsonAddressArray(m, ".excluded") : new address[](0);
     }
 
-    /// excluded.json is a top-level array of {address, evidence, reason}; `$[*].address` does not parse.
-    function _excluded(string memory j) internal view returns (address[] memory a) {
-        uint256 n;
-        while (vm.keyExistsJson(j, string.concat("$[", vm.toString(n), "]"))) ++n;
-        a = new address[](n);
-        for (uint256 k = 0; k < n; ++k) {
-            a[k] = vm.parseJsonAddress(j, string.concat("$[", vm.toString(k), "].address"));
+    /// Where `_write` puts the record. `Other` (not a script: `forge test`) writes the final path directly.
+    enum WriteMode {
+        Other,
+        DryRun,
+        Broadcast
+    }
+
+    /// One expression, no branch: the harness overrides it, so the base is covered by the unforced tests.
+    function _isDryRun() internal view virtual returns (bool) {
+        return vm.isContext(VmSafe.ForgeContext.ScriptDryRun);
+    }
+
+    function _isBroadcast() internal view virtual returns (bool) {
+        return vm.isContext(VmSafe.ForgeContext.ScriptBroadcast);
+    }
+
+    function _modeOf(bool dry, bool bcast) internal pure returns (WriteMode) {
+        if (dry) return WriteMode.DryRun;
+        if (bcast) return WriteMode.Broadcast;
+        return WriteMode.Other;
+    }
+
+    /// `sub` is the directory to create, `path` the file. A broadcast's draft is named by the deployer nonce the
+    /// config pins, which is the nonce of the run's first CREATE, so each broadcast has a draft of its own.
+    function _writePath(WriteMode m, string memory dir, uint256 chainId, uint256 deployerNonce)
+        internal
+        pure
+        returns (string memory sub, string memory path)
+    {
+        string memory chain = vm.toString(chainId);
+        if (m == WriteMode.DryRun) {
+            sub = string.concat(dir, "dry-run/");
+            path = string.concat(sub, chain, ".json");
+        } else if (m == WriteMode.Broadcast) {
+            sub = string.concat(dir, "drafts/");
+            path = string.concat(sub, chain, "-", vm.toString(deployerNonce), ".json");
+        } else {
+            sub = dir;
+            path = string.concat(dir, chain, ".json");
         }
     }
 
-    /// deployBlock "0" marks the file unfinalized: only the wrappers set it, from the receipts. Consumers must
-    /// reject a "0" file. A finalized file is never replaced, so a later dry run cannot clobber it.
+    /// Three modes. A simulation (`forge script` without --broadcast) writes only `dry-run/<chain>.json` and never
+    /// reads the final file. A broadcast writes a draft `drafts/<chain>-<nonce>.json` and refuses when the final
+    /// file is already finalized. The final `<chain>.json` is written directly only outside a script (`forge test`);
+    /// on a real chain it is made from the draft by the wrapper's finalize step. deployBlock "0" marks a record
+    /// unfinalized: only the wrappers set the real block, from the receipts.
     function _write(
         Config memory c,
         Inputs memory i,
@@ -463,12 +627,14 @@ contract Deploy is Script {
         Migrator migrator,
         ReserveVault vault
     ) internal {
-        string memory path = string.concat(outDir, vm.toString(block.chainid), ".json");
-        if (vm.exists(path)) {
-            if (!_eq(vm.parseJsonString(vm.readFile(path), ".deployBlock"), "0")) {
-                revert DeploymentAlreadyFinalized(path);
+        WriteMode m = _modeOf(_isDryRun(), _isBroadcast());
+        string memory finalPath = string.concat(outDir, vm.toString(block.chainid), ".json");
+        if (m != WriteMode.DryRun && vm.exists(finalPath)) {
+            if (!_eq(vm.parseJsonString(vm.readFile(finalPath), ".deployBlock"), "0")) {
+                revert DeploymentAlreadyFinalized(finalPath);
             }
         }
+        (string memory sub, string memory path) = _writePath(m, outDir, block.chainid, c.deployerNonce);
         string memory o = "deployment";
         vm.serializeAddress(o, "beneficiary", c.beneficiary);
         vm.serializeUint(o, "chainId", block.chainid);
@@ -483,7 +649,7 @@ contract Deploy is Script {
         vm.serializeString(o, "treeTotal", vm.toString(i.treeTotal));
         vm.serializeAddress(o, "vaultSafe", c.vaultSafe);
         string memory json = vm.serializeAddress(o, "wbx", address(wbx));
-        vm.createDir(outDir, true);
+        vm.createDir(sub, true);
         vm.writeJson(json, path);
     }
 

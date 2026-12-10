@@ -25,6 +25,9 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
     /// @notice The only address that may mint: the Migrator, fixed at construction. No role or setter changes it.
     // slither-disable-next-line naming-convention
     address public immutable MIGRATOR;
+    /// @notice The reserve vault, fixed at construction. `destroyBlackFunds` never burns its balance.
+    // slither-disable-next-line naming-convention
+    address public immutable RESERVE_VAULT;
 
     mapping(address account => bool) public isBlocked;
 
@@ -35,6 +38,7 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
     error AccountBlocked(address account);
     error AlreadyBlocked(address account);
     error NotBlocked(address account);
+    error CannotDestroyReserve(address vault);
     error ZeroAddressBlock();
     error SafeHasNoCode(address safe);
     error SafeInitiallyBlocked(address safe);
@@ -52,6 +56,8 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
 
     constructor(
         address safe,
+        // Not zero: it has code and a matching TOKEN() (checked below), which address(0) cannot.
+        // forge-lint: disable-next-line(missing-zero-check)
         address reserveVault,
         address migrator,
         uint256 treeTotal,
@@ -72,6 +78,7 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
         if (migrator == safe) revert MigratorIsSafe(); // before the code check: the Safe and the vault have code
         if (migrator == reserveVault) revert MigratorIsReserve();
         if (migrator.code.length != 0) revert MigratorHasCode(migrator);
+        RESERVE_VAULT = reserveVault;
         MIGRATOR = migrator;
         _grantRole(BLOCKLISTER_ROLE, safe);
         _grantRole(DESTROYER_ROLE, safe);
@@ -90,8 +97,10 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
         _block(account);
     }
 
-    /// @notice Allowances granted before the block work again after unblock; holders can zero them while the spender is blocked.
-    /// Unexpired permits signed before the block also become valid again: a reverted permit leaves the nonce unused.
+    /// @notice Allowances granted before the block work again after unblock; holders can zero them while the spender is blocked,
+    /// and a blocked owner can zero them too.
+    /// Unexpired permits signed before the block also become valid again: a reverted permit leaves the nonce unused,
+    /// unless the owner consumed that nonce meanwhile (for example with a zero-value permit).
     function unblockAccount(address account) external onlyRole(BLOCKLISTER_ROLE) {
         if (!isBlocked[account]) revert NotBlocked(account);
         isBlocked[account] = false;
@@ -101,7 +110,9 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
     /// @notice Destroy frees cap headroom (the cap is on current supply). Only MIGRATOR mints, and only up to each leaf's cap,
     /// so freed headroom is never re-minted: totalSupply == RESERVE_SUPPLY + treasury + Σclaimed − destroyed
     /// ≤ MAX_SUPPLY − destroyed. ERC20Capped stays as a backstop.
+    /// The reserve vault is never destroyed, blocked or not: blocking and unblocking it stay the brake.
     function destroyBlackFunds(address account) external onlyRole(DESTROYER_ROLE) {
+        if (account == RESERVE_VAULT) revert CannotDestroyReserve(account);
         if (!isBlocked[account]) revert NotBlocked(account);
         uint256 amount = balanceOf(account);
         // Skips this contract's blocklist override; ERC20Capped/ERC20 logic still runs.
@@ -134,8 +145,12 @@ contract WBX is ERC20, ERC20Permit, ERC20Capped, AccessControlDefaultAdminRules,
         super._update(from, to, value);
     }
 
+    /// @dev A blocked owner can only write a zero allowance: `approve(x, 0)`, or a zero-value `permit`, which also
+    /// consumes the nonce. Any positive value reverts, and spending from a blocked owner still reverts in `_update`.
+    /// Residual: `approve(x, 0)` does not cancel a permit signed before the block, because a permit writes the value
+    /// it signed; only a zero-value permit with the same nonce cancels it.
     function _approve(address owner, address spender, uint256 value, bool emitEvent) internal override {
-        if (isBlocked[owner]) revert AccountBlocked(owner);
+        if (value != 0 && isBlocked[owner]) revert AccountBlocked(owner);
         if (value != 0 && isBlocked[spender]) revert AccountBlocked(spender);
         super._approve(owner, spender, value, emitEvent);
     }

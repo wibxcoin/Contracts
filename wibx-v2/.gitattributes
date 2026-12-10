@@ -1,0 +1,2 @@
+# the byte hash of meta.json is pinned in the deploy config, so the artifacts never change line endings
+packages/snapshot/out/** text eol=lf

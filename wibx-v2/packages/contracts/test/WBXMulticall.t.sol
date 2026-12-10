@@ -126,6 +126,85 @@ contract WBXMulticallTest is WBXVaultFixture {
         assertEq(wbx.balanceOf(bob), 0);
     }
 
+    // --- blocked owner: only a zero allowance gets through a batch ---
+
+    /// alice grants carol `allowance_` (100 ether balance already set up), then the Safe blocks her.
+    function _blockedAliceWithAllowance(uint256 allowance_) internal {
+        vm.prank(alice);
+        wbx.approve(carol, allowance_);
+        vm.prank(safe);
+        wbx.blockAccount(alice);
+    }
+
+    function _assertAliceUntouched(uint256 allowance_) internal view {
+        assertEq(wbx.balanceOf(alice), 100 ether);
+        assertEq(wbx.balanceOf(bob), 0);
+        assertEq(wbx.allowance(alice, carol), allowance_);
+        assertEq(wbx.nonces(alice), 0);
+    }
+
+    function test_multicall_blockedOwner_approveZero_works() public {
+        _blockedAliceWithAllowance(5);
+        vm.prank(alice);
+        wbx.multicall(_one(abi.encodeCall(wbx.approve, (carol, 0))));
+        assertEq(wbx.allowance(alice, carol), 0);
+    }
+
+    function test_multicall_blockedOwner_positiveApprove_revertsBatch() public {
+        _blockedAliceWithAllowance(5);
+        bytes[] memory c = new bytes[](2);
+        c[0] = abi.encodeCall(wbx.approve, (carol, 0));
+        c[1] = abi.encodeCall(wbx.approve, (carol, 1));
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(alice);
+        wbx.multicall(c);
+        _assertAliceUntouched(5);
+    }
+
+    function test_multicall_blockedOwner_transfer_revertsBatch() public {
+        _blockedAliceWithAllowance(5);
+        bytes[] memory c = new bytes[](2);
+        c[0] = abi.encodeCall(wbx.approve, (carol, 0));
+        c[1] = abi.encodeCall(wbx.transfer, (bob, 1));
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(alice);
+        wbx.multicall(c);
+        _assertAliceUntouched(5);
+    }
+
+    function test_multicall_blockedOwner_transferFrom_revertsBatch() public {
+        _blockedAliceWithAllowance(5);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(carol);
+        wbx.multicall(_one(abi.encodeCall(wbx.transferFrom, (alice, bob, 5))));
+        _assertAliceUntouched(5);
+    }
+
+    function test_multicall_blockedOwner_transferFromPartial_revertsBatch() public {
+        _blockedAliceWithAllowance(5);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(carol);
+        wbx.multicall(_one(abi.encodeCall(wbx.transferFrom, (alice, bob, 2))));
+        _assertAliceUntouched(5);
+    }
+
+    function test_multicall_blockedOwner_transferFromMax_revertsBatch() public {
+        _blockedAliceWithAllowance(type(uint256).max);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(carol);
+        wbx.multicall(_one(abi.encodeCall(wbx.transferFrom, (alice, bob, 1))));
+        _assertAliceUntouched(type(uint256).max);
+    }
+
+    function test_multicall_blockedOwner_positivePermit_revertsBatch() public {
+        _blockedAliceWithAllowance(5);
+        bytes[] memory c = _one(_permitCall(carol, 7));
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(makeAddr("relayer"));
+        wbx.multicall(c);
+        _assertAliceUntouched(5);
+    }
+
     function test_multicall_mintByNonMigrator_reverts() public {
         address stranger = makeAddr("stranger");
         vm.expectRevert(abi.encodeWithSelector(WBX.NotMigrator.selector, safe));

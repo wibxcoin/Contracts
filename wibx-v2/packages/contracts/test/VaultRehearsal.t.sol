@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {WBX} from "../src/WBX.sol";
 import {ReserveVault} from "../src/ReserveVault.sol";
-import {BENEFICIARY} from "../script/Deploy.s.sol";
+import {BENEFICIARY, ISafe} from "../script/Deploy.s.sol";
 import {SafeExec} from "../script/SafeExec.s.sol";
 import {VaultRehearsal} from "../script/VaultRehearsal.s.sol";
 import {DeployTestBase} from "./Deploy.t.sol";
@@ -43,7 +43,141 @@ contract VaultRehearsalTest is DeployTestBase {
     {
         (wbx,, vault) = _setupRun(label, _newSafe(_owners3(), 2), _owners3(), 2).run();
         vaultSafe = cfgVaultSafe;
-        out = string.concat(_dir(label), "out/");
+        out = string.concat(_dirOf(label), "out/");
+    }
+
+    /// Two-owner signature over a Safe tx at `nonce`, sorted by ascending signer; signing does not execute.
+    function _vaultSigs(address safe, address to, bytes memory data, uint256 safeTxGas, uint256 nonce)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 h = ISafe(safe).getTransactionHash(to, 0, data, 0, safeTxGas, 0, 0, address(0), address(0), nonce);
+        bytes memory a = _sig(vaultOwnerKey[0], h);
+        bytes memory b = _sig(vaultOwnerKey[1], h);
+        return vm.addr(vaultOwnerKey[0]) < vm.addr(vaultOwnerKey[1]) ? bytes.concat(a, b) : bytes.concat(b, a);
+    }
+
+    /// Runs the signed Safe tx and returns the Safe's bool, without requiring success.
+    function _execVault(address safe, address to, bytes memory data, uint256 safeTxGas, bytes memory sigs)
+        internal
+        returns (bool)
+    {
+        return ISafe(safe).execTransaction(to, 0, data, 0, safeTxGas, 0, 0, address(0), payable(address(0)), sigs);
+    }
+
+    /// With safeTxGas and gasPrice at 0 the Safe hides the inner reason behind GS013 and reverts the whole tx, so the nonce is kept.
+    function test_safe_withdrawStaleExpected_execReverts_nonceKept() public {
+        (WBX wbx, ReserveVault vault, address vaultSafe,) = _deployed("safeStale");
+        address other = makeAddr("other");
+        bytes memory data = abi.encodeCall(ReserveVault.withdraw, (1e18, BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        bytes memory sigs = _vaultSigs(vaultSafe, address(vault), data, 0, n);
+        uint256 vaultBal = wbx.balanceOf(address(vault));
+        uint256 benBal = wbx.balanceOf(BENEFICIARY);
+
+        vm.prank(vaultSafe);
+        vault.setBeneficiary(other);
+
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        _execVault(vaultSafe, address(vault), data, 0, sigs);
+
+        assertEq(ISafe(vaultSafe).nonce(), n);
+        assertEq(wbx.balanceOf(address(vault)), vaultBal);
+        assertEq(wbx.balanceOf(BENEFICIARY), benBal);
+        assertEq(wbx.balanceOf(other), 0);
+    }
+
+    /// A signed withdraw for the expected beneficiary pays exactly that beneficiary and consumes one nonce.
+    function test_safe_signedWithdraw_paysExpected() public {
+        (WBX wbx, ReserveVault vault, address vaultSafe,) = _deployed("safePays");
+        bytes memory data = abi.encodeCall(ReserveVault.withdraw, (1e18, BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        uint256 benBal = wbx.balanceOf(BENEFICIARY);
+        assertTrue(_execVault(vaultSafe, address(vault), data, 0, _vaultSigs(vaultSafe, address(vault), data, 0, n)));
+        assertEq(wbx.balanceOf(BENEFICIARY), benBal + 1e18);
+        assertEq(ISafe(vaultSafe).nonce(), n + 1);
+    }
+
+    /// Swapping and restoring the beneficiary by vm.prank(vaultSafe) models a state change that does not consume the signed nonce.
+    function test_safe_oldSignatureValidAgain_whenBeneficiaryReturns() public {
+        (WBX wbx, ReserveVault vault, address vaultSafe,) = _deployed("safeReturns");
+        address other = makeAddr("other");
+        bytes memory data = abi.encodeCall(ReserveVault.withdraw, (1e18, BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        bytes memory sigs = _vaultSigs(vaultSafe, address(vault), data, 0, n);
+        uint256 benBal = wbx.balanceOf(BENEFICIARY);
+
+        vm.prank(vaultSafe);
+        vault.setBeneficiary(other);
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        _execVault(vaultSafe, address(vault), data, 0, sigs);
+
+        vm.prank(vaultSafe);
+        vault.setBeneficiary(BENEFICIARY);
+        assertTrue(_execVault(vaultSafe, address(vault), data, 0, sigs));
+        assertEq(wbx.balanceOf(BENEFICIARY), benBal + 1e18);
+        assertEq(wbx.balanceOf(other), 0);
+        assertEq(ISafe(vaultSafe).nonce(), n + 1);
+    }
+
+    /// A change made through the Safe itself consumes the signed nonce, so the old signature dies with GS026.
+    function test_safe_beneficiaryChangedBySafe_oldSignatureDead() public {
+        (WBX wbx, ReserveVault vault, address vaultSafe,) = _deployed("safeDead");
+        address other = makeAddr("other");
+        bytes memory data = abi.encodeCall(ReserveVault.withdraw, (1e18, BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        bytes memory sigs = _vaultSigs(vaultSafe, address(vault), data, 0, n);
+
+        _execAsSafe(
+            vaultSafe,
+            address(vault),
+            abi.encodeCall(ReserveVault.setBeneficiary, (other)),
+            vaultOwnerKey[0],
+            vaultOwnerKey[1]
+        );
+        assertEq(ISafe(vaultSafe).nonce(), n + 1);
+
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS026"));
+        _execVault(vaultSafe, address(vault), data, 0, sigs);
+        assertEq(wbx.balanceOf(other), 0);
+    }
+
+    /// A signed lock for a stale expected beneficiary reverts (GS013) and leaves the vault unlocked and the nonce unspent.
+    function test_safe_lockStaleExpected_execReverts() public {
+        (, ReserveVault vault, address vaultSafe,) = _deployed("safeLock");
+        address other = makeAddr("other");
+        bytes memory data = abi.encodeCall(ReserveVault.lockBeneficiary, (BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        bytes memory sigs = _vaultSigs(vaultSafe, address(vault), data, 0, n);
+
+        vm.prank(vaultSafe);
+        vault.setBeneficiary(other);
+        vm.expectRevert(abi.encodeWithSignature("Error(string)", "GS013"));
+        _execVault(vaultSafe, address(vault), data, 0, sigs);
+
+        assertFalse(vault.beneficiaryLocked());
+        assertEq(ISafe(vaultSafe).nonce(), n);
+    }
+
+    /// Limit of the property: with safeTxGas != 0 the Safe returns false and still burns the nonce, so tooling must keep safeTxGas at 0.
+    function test_safe_nonzeroSafeTxGas_burnsNonce() public {
+        (WBX wbx, ReserveVault vault, address vaultSafe,) = _deployed("safeGas");
+        address other = makeAddr("other");
+        bytes memory data = abi.encodeCall(ReserveVault.withdraw, (1e18, BENEFICIARY));
+        uint256 n = ISafe(vaultSafe).nonce();
+        bytes memory sigs = _vaultSigs(vaultSafe, address(vault), data, 100_000, n);
+        uint256 vaultBal = wbx.balanceOf(address(vault));
+        uint256 benBal = wbx.balanceOf(BENEFICIARY);
+
+        vm.prank(vaultSafe);
+        vault.setBeneficiary(other);
+
+        assertFalse(_execVault(vaultSafe, address(vault), data, 100_000, sigs));
+        assertEq(ISafe(vaultSafe).nonce(), n + 1);
+        assertEq(wbx.balanceOf(address(vault)), vaultBal);
+        assertEq(wbx.balanceOf(BENEFICIARY), benBal);
+        assertEq(wbx.balanceOf(other), 0);
     }
 
     function test_run_drivesTheVaultThroughItsSafe() public {

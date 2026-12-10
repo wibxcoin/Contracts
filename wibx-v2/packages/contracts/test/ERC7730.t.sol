@@ -4,6 +4,7 @@ pragma solidity 0.8.38;
 import {VmSafe} from "forge-std/Vm.sol";
 import {WBX} from "../src/WBX.sol";
 import {Migrator} from "../src/Migrator.sol";
+import {ReserveVault} from "../src/ReserveVault.sol";
 import {DeployTestBase, DeployHarness} from "./Deploy.t.sol";
 
 /// ERC-7730 descriptors vs the compiled contracts and Deploy._predicted. The v2 linter skips field checks until
@@ -11,7 +12,16 @@ import {DeployTestBase, DeployHarness} from "./Deploy.t.sol";
 contract ERC7730Test is DeployTestBase {
     string internal constant MIGRATOR_JSON = "./erc7730/calldata-Migrator.json";
     string internal constant WBX_JSON = "./erc7730/calldata-WBX.json";
+    string internal constant VAULT_JSON = "./erc7730/calldata-ReserveVault.json";
     string internal constant PERMIT_JSON = "./erc7730/eip712-permit-WBX.json";
+
+    /// Which deployed address a descriptor must carry: WBX and Migrator come from Deploy._predicted, the vault is
+    /// the CREATE at the deployer's nonce n.
+    enum Target {
+        Wbx,
+        Migrator,
+        Vault
+    }
 
     WBX internal wbx;
     Migrator internal migrator;
@@ -80,6 +90,37 @@ contract ERC7730Test is DeployTestBase {
         assertEq(vm.parseJsonString(json, ".metadata.info.url"), "https://wibx.io");
     }
 
+    /// Exactly the three vault functions that take a beneficiary; the amount shows as WBX with the token's
+    /// symbol and decimals, the beneficiary as an address name.
+    function test_vault_calldataFormats_matchContract() public view {
+        string memory json = vm.readFile(VAULT_JSON);
+        string[] memory keys = vm.parseJsonKeys(json, ".display.formats");
+        bytes4[3] memory expected = [
+            ReserveVault.withdraw.selector, ReserveVault.setBeneficiary.selector, ReserveVault.lockBeneficiary.selector
+        ];
+        assertEq(keys.length, expected.length, "formats");
+        bool[3] memory seen;
+        for (uint256 i; i < keys.length; ++i) {
+            (string memory canon, string[] memory names) = _parse(keys[i]);
+            bytes4 sel = bytes4(keccak256(bytes(canon)));
+            uint256 j;
+            while (j < expected.length && expected[j] != sel) ++j;
+            assertLt(j, expected.length, string.concat("not a vault function: ", keys[i]));
+            assertFalse(seen[j], string.concat("duplicate format: ", keys[i]));
+            seen[j] = true;
+            _checkFields(json, keys[i], names);
+            _checkValues(json, keys[i], names, false);
+            _checkLocalNamesOnly(json, keys[i], names);
+            if (sel == ReserveVault.withdraw.selector) {
+                string memory f = _field(json, keys[i], "amount");
+                assertEq(vm.parseJsonString(json, string.concat(f, ".format")), "unit", "amount format");
+                assertEq(vm.parseJsonString(json, string.concat(f, ".params.base")), wbx.symbol(), "unit base");
+                assertEq(vm.parseJsonUint(json, string.concat(f, ".params.decimals")), wbx.decimals(), "unit decimals");
+            }
+        }
+        assertEq(vm.parseJsonString(json, ".metadata.info.url"), "https://wibx.io");
+    }
+
     /// The format key's keccak256 is the typehash the contract uses: a permit signed with it goes through.
     function test_permit_eip712_matchesContract() public {
         string memory json = vm.readFile(PERMIT_JSON);
@@ -107,9 +148,10 @@ contract ERC7730Test is DeployTestBase {
     }
 
     function test_deployments_matchPredicted() public view {
-        _checkDeployments(vm.readFile(MIGRATOR_JSON), ".context.contract.deployments", true);
-        _checkDeployments(vm.readFile(WBX_JSON), ".context.contract.deployments", false);
-        _checkDeployments(vm.readFile(PERMIT_JSON), ".context.eip712.deployments", false);
+        _checkDeployments(vm.readFile(MIGRATOR_JSON), ".context.contract.deployments", Target.Migrator);
+        _checkDeployments(vm.readFile(WBX_JSON), ".context.contract.deployments", Target.Wbx);
+        _checkDeployments(vm.readFile(PERMIT_JSON), ".context.eip712.deployments", Target.Wbx);
+        _checkDeployments(vm.readFile(VAULT_JSON), ".context.contract.deployments", Target.Vault);
     }
 
     /// `value` is a WBX tokenAmount (with the Unlimited threshold where it is an allowance); counterparties are
@@ -127,10 +169,24 @@ contract ERC7730Test is DeployTestBase {
                     );
                     assertEq(vm.parseJsonString(json, string.concat(f, ".params.message")), "Unlimited", key);
                 }
-            } else if (_eq(p, "to") || _eq(p, "from") || _eq(p, "spender") || _eq(p, "owner")) {
+            } else if (
+                _eq(p, "to") || _eq(p, "from") || _eq(p, "spender") || _eq(p, "owner") || _eq(p, "expectedBeneficiary")
+                    || _eq(p, "newBeneficiary")
+            ) {
                 string memory f = _field(json, key, p);
                 assertEq(vm.parseJsonString(json, string.concat(f, ".format")), "addressName", key);
             }
+        }
+    }
+
+    /// A vault beneficiary shows as the device's local name or the raw address, never an ENS name in its place.
+    function _checkLocalNamesOnly(string memory json, string memory key, string[] memory names) internal view {
+        for (uint256 i; i < names.length; ++i) {
+            if (!_eq(names[i], "expectedBeneficiary") && !_eq(names[i], "newBeneficiary")) continue;
+            string[] memory sources =
+                vm.parseJsonStringArray(json, string.concat(_field(json, key, names[i]), ".params.sources"));
+            assertEq(sources.length, 1, string.concat("sources ", names[i]));
+            assertEq(sources[0], "local", string.concat("sources ", names[i]));
         }
     }
 
@@ -147,7 +203,7 @@ contract ERC7730Test is DeployTestBase {
 
     /// The label the device shows for each parameter path: a swap (cap/amount, from/to) fails here.
     function _label(string memory path) internal pure returns (string memory) {
-        string[14] memory paths = [
+        string[16] memory paths = [
             "value",
             "amount",
             "cap",
@@ -161,9 +217,11 @@ contract ERC7730Test is DeployTestBase {
             "v",
             "r",
             "s",
-            "data"
+            "data",
+            "expectedBeneficiary",
+            "newBeneficiary"
         ];
-        string[14] memory labels = [
+        string[16] memory labels = [
             "Amount",
             "Amount",
             "Snapshot balance",
@@ -177,7 +235,9 @@ contract ERC7730Test is DeployTestBase {
             "Signature v",
             "Signature r",
             "Signature s",
-            "Action"
+            "Action",
+            "Beneficiary",
+            "New beneficiary"
         ];
         for (uint256 i; i < paths.length; ++i) {
             if (_eq(paths[i], path)) return labels[i];
@@ -250,15 +310,29 @@ contract ERC7730Test is DeployTestBase {
     /// The exact interpolatedIntent per function, the first thing the device shows: a swapped pair of
     /// placeholders (from/to, owner/spender) or `{cap}` in place of `{amount}` fails here.
     function _intent(string memory fn) internal pure returns (string memory) {
-        string[7] memory fns = ["claim", "transfer", "approve", "transferFrom", "permit", "multicall", "Permit"];
-        string[7] memory intents = [
+        string[10] memory fns = [
+            "claim",
+            "transfer",
+            "approve",
+            "transferFrom",
+            "permit",
+            "multicall",
+            "Permit",
+            "withdraw",
+            "setBeneficiary",
+            "lockBeneficiary"
+        ];
+        string[10] memory intents = [
             "Burn {amount} of legacy WBX and receive the same amount of WBX v2",
             "Send {value} to {to}",
             "Allow {spender} to spend {value}",
             "Send {value} from {from} to {to}",
             "Apply {owner}'s permit letting {spender} spend {value}",
             "Run every action below in one transaction; if one fails, all revert",
-            "Allow {spender} to spend {value} until {deadline}"
+            "Allow {spender} to spend {value} until {deadline}",
+            "Withdraw {amount} to {expectedBeneficiary}",
+            "Set vault beneficiary to {newBeneficiary}",
+            "Lock vault beneficiary to {expectedBeneficiary}"
         ];
         for (uint256 i; i < fns.length; ++i) {
             if (_eq(fns[i], fn)) return intents[i];
@@ -268,7 +342,7 @@ contract ERC7730Test is DeployTestBase {
 
     /// Each entry's address is the EIP-55 string of _predicted(deployments/<id>.json .deployer,
     /// script/config/<id>.json .deployerNonce); every chain with a deployments/<id>.json has an entry.
-    function _checkDeployments(string memory json, string memory prefix, bool isMigrator) internal view {
+    function _checkDeployments(string memory json, string memory prefix, Target target) internal view {
         string memory ids = ",";
         uint256 n;
         for (; vm.keyExistsJson(json, string.concat(prefix, "[", vm.toString(n), "]")); ++n) {
@@ -279,9 +353,12 @@ contract ERC7730Test is DeployTestBase {
             uint256 nonce =
                 vm.parseJsonUint(vm.readFile(string.concat("./script/config/", id, ".json")), ".deployerNonce");
             (address wbxAt, address migratorAt) = h.exposed_predicted(deployer, nonce);
+            address expected = target == Target.Vault
+                ? vm.computeCreateAddress(deployer, nonce)
+                : (target == Target.Migrator ? migratorAt : wbxAt);
             assertEq(
                 vm.parseJsonString(json, string.concat(e, ".address")),
-                vm.toString(isMigrator ? migratorAt : wbxAt),
+                vm.toString(expected),
                 string.concat("chain ", id)
             );
             ids = string.concat(ids, id, ",");

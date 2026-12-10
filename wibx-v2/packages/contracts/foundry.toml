@@ -13,7 +13,6 @@ fs_permissions = [
     { access = "read", path = "./test/fixtures" },
     { access = "read", path = "./out/WBX.sol" },
     { access = "read", path = "../snapshot/out" },
-    { access = "read", path = "../snapshot/excluded.json" },
     # Read-only but for the rehearsal's own file: nothing may rewrite the mainnet script/config/1.json.
     { access = "read", path = "./script/config" },
     { access = "read-write", path = "./script/config/31337.json" },

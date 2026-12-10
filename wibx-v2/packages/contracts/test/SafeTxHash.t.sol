@@ -144,10 +144,15 @@ contract SafeTxHashTest is DeployTestBase {
         (abi.encodeCall(IAccessControlDefaultAdminRules.acceptDefaultAdminTransfer, ()), "acceptDefaultAdminTransfer()");
         (c[8], want[8]) =
         (abi.encodeCall(IAccessControlDefaultAdminRules.cancelDefaultAdminTransfer, ()), "cancelDefaultAdminTransfer()");
-        (c[9], want[9]) = (abi.encodeCall(ReserveVault.withdraw, (1000 ether)), "withdraw(1000000000000000000000)");
+        (c[9], want[9]) =
+        (
+            abi.encodeCall(ReserveVault.withdraw, (1000 ether, a)),
+            string.concat("withdraw(1000000000000000000000, ", sa, ")")
+        );
         (c[10], want[10]) =
         (abi.encodeCall(ReserveVault.setBeneficiary, (a)), string.concat("setBeneficiary(", sa, ")"));
-        (c[11], want[11]) = (abi.encodeCall(ReserveVault.lockBeneficiary, ()), "lockBeneficiary()");
+        (c[11], want[11]) =
+        (abi.encodeCall(ReserveVault.lockBeneficiary, (a)), string.concat("lockBeneficiary(", sa, ")"));
         (c[12], want[12]) =
         (
             abi.encodeCall(Ownable.transferOwnership, (address(0))),
@@ -260,7 +265,7 @@ contract SafeTxHashTest is DeployTestBase {
         x[2] = abi.encodeCall(IERC20.approve, (a, 1));
         x[3] = abi.encodeCall(IERC20.transferFrom, (a, a, 1));
         x[4] = abi.encodeCall(IAccessControlDefaultAdminRules.rollbackDefaultAdminDelay, ());
-        x[5] = abi.encodeCall(ReserveVault.withdraw, (1));
+        x[5] = abi.encodeCall(ReserveVault.withdraw, (1, a));
         x[6] = abi.encodeCall(Ownable2Step.acceptOwnership, ());
         for (uint256 i; i < x.length; ++i) {
             bytes[] memory c = new bytes[](2);
@@ -273,6 +278,45 @@ contract SafeTxHashTest is DeployTestBase {
                 tool.innerCalls(x[i], 0);
             }
         }
+    }
+
+    /// The one-argument withdraw and the no-argument lock carry no beneficiary: refused by selector, direct or batched.
+    function test_oldVaultSignatures_refused() public {
+        bytes[2] memory old =
+            [bytes.concat(bytes4(0x2e1a7d4d), abi.encode(uint256(1))), abi.encodePacked(bytes4(0x65c85fd5))];
+        for (uint256 i; i < old.length; ++i) {
+            bytes4 s = bytes4(old[i]);
+            vm.expectRevert(abi.encodeWithSelector(SafeTxHash.CallUnknownSelector.selector, 0, s));
+            tool.innerCalls(old[i], 0, makeAddr("vault"));
+            bytes[] memory c = new bytes[](2);
+            c[0] = abi.encodeCall(IERC20.transfer, (makeAddr("a"), 1));
+            c[1] = old[i];
+            vm.expectRevert(abi.encodeWithSelector(SafeTxHash.CallUnknownSelector.selector, 1, s));
+            tool.innerCalls(_multicall(c), 0, makeAddr("vault"));
+        }
+    }
+
+    /// The new withdraw and lock print the value and the expected beneficiary in full (EIP-55).
+    function test_newVaultSignatures_printedInFull() public {
+        address a = makeAddr("a");
+        string[] memory got =
+            tool.innerCalls(abi.encodeWithSignature("withdraw(uint256,address)", 1000 ether, a), 0, makeAddr("vault"));
+        assertEq(got.length, 1);
+        assertEq(got[0], string.concat("withdraw(1000000000000000000000, ", vm.toString(a), ")"));
+        got = tool.innerCalls(abi.encodeWithSignature("lockBeneficiary(address)", a), 0, makeAddr("vault"));
+        assertEq(got.length, 1);
+        assertEq(got[0], string.concat("lockBeneficiary(", vm.toString(a), ")"));
+    }
+
+    /// The tool's safeTxHash for the new vault calls is the one a real Safe 1.4.1 computes (calldata copy needed).
+    function test_newVaultSignatures_hashMatchesSafe() public {
+        address a = makeAddr("a");
+        this.matchesSafe(abi.encodeWithSignature("withdraw(uint256,address)", 1000 ether, a));
+        this.matchesSafe(abi.encodeWithSignature("lockBeneficiary(address)", a));
+    }
+
+    function matchesSafe(bytes calldata data) external {
+        _assertMatches(_newSafe(_owners3(), 2), makeAddr("vault"), 0, data, 0, true, false);
     }
 
     // --- Strict decoding (Certora 1.3.0 I-01): each case is the valid encoding with one change ---

@@ -47,7 +47,7 @@ export const FORK_HOLDERS: readonly Address[] = [
   '0x3F4c7209906fE4e47cD521058dB0a0595FA43fAe', // large EOA
   '0x61ed4B62E03798305818607C7160B2AbFF15cFeD', // large EOA
   '0xC1AB0c708aA638aD492D99383217C033f0eeaB95', // BCH-active EOA: no-allowance revert, sold after N
-  '0x000000000004444c5dc75cB358380D2e3dE08A90', // contract holder: pranked approve
+  '0x6131B5fae19EA4f9D964eAc0408E4408b66337b5', // contract holder that stays in the tree: pranked approve
   '0x79aD858cDff50ca6728D2531894001F221e805c7', // EIP-7702 delegated EOA
   '0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744', // excluded: dropped by applyExclusions, never a leaf
   '0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478', // excluded hacker, zero balance at N: dropped first

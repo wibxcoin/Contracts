@@ -72,9 +72,9 @@ The official addresses of the new contracts come from `packages/contracts/deploy
 - The contracts are immutable: no proxy and no upgrade.
 - `claim` is atomic: burn on the old token and mint on the new one in the same transaction, bounded by the tree leaf and by `ERC20Capped`. If any call fails, the whole transaction reverts.
 - The `ReserveVault` is `Ownable2Step` and its owner is the vault Safe (2-of-3, a separate Safe, not the treasury one). Withdrawals go only to the `beneficiary`; `lockBeneficiary` pins the destination irreversibly, after the vault gate in Step 14 of the RUNBOOK. `renounceOwnership` always reverts.
-- Emergency brakes: `blockAccount(migrator)` from the treasury Safe stops every claim atomically, and `unblockAccount(migrator)` reverses it; `blockAccount(vault)` makes every vault withdrawal revert until `unblockAccount`. `destroyBlackFunds` on the vault is forbidden by policy: the signers refuse that transaction.
+- Emergency brakes: `blockAccount(migrator)` from the treasury Safe stops every claim atomically, and `unblockAccount(migrator)` reverses it; `blockAccount(vault)` makes every vault withdrawal revert until `unblockAccount`. `destroyBlackFunds` on the vault reverts on chain with `CannotDestroyReserve`.
 
-Trust model: the treasury Safe is the admin and holds `BLOCKLISTER_ROLE` and `DESTROYER_ROLE`. It can block any address (not only the hacker's), unblock any address (the hacker's included; allowances and permits still valid from before the block become usable again) and destroy the balance of any blocked address with `destroyBlackFunds`. None of these calls has a delay: the 2 days delay applies only to admin changes. The contract does not prevent any of this on the `ReserveVault` either; the ban on destroying the vault balance is only signer policy (see [GOVERNANCE](docs/launch/GOVERNANCE.md)). Whoever trusts the guarantees above therefore trusts this Safe and its signers.
+Trust model: the treasury Safe is the admin and holds `BLOCKLISTER_ROLE` and `DESTROYER_ROLE`. It can block any address (not only the hacker's), unblock any address (the hacker's included; allowances and permits still valid from before the block become usable again, and a permit signed before the block survives `approve(x, 0)`: only a zero-value permit with the same nonce cancels it, see the subsection "Unblocking an address" of [GOVERNANCE](docs/launch/GOVERNANCE.md)) and destroy the balance of any blocked address with `destroyBlackFunds`. None of these calls has a delay: the 2 days delay applies only to admin changes. The one exception is the `ReserveVault` balance: the token refuses to destroy it (`CannotDestroyReserve`), for any holder of `DESTROYER_ROLE` (see [GOVERNANCE](docs/launch/GOVERNANCE.md)). Whoever trusts the guarantees above therefore trusts this Safe and its signers.
 
 The minting fact, the emergency brake, admin rotation and the vault operation are in [GOVERNANCE](docs/launch/GOVERNANCE.md). Every signature follows the [SAFE-SIGNING](docs/launch/SAFE-SIGNING.md) procedure.
 
@@ -251,6 +251,7 @@ The mainnet deploy follows the [RUNBOOK](docs/launch/RUNBOOK.md) step by step: s
 - [SAFE-SIGNING](docs/launch/SAFE-SIGNING.md): how each signer computes the hash they sign, and the catalog of Safe operations.
 - [MB-CHECKLIST](docs/launch/MB-CHECKLIST.md): what WiBX and Mercado Bitcoin confirm in writing before and during the go-live.
 - [ANNOUNCEMENT](docs/launch/ANNOUNCEMENT.md): the anti-phishing announcement text.
+- [CONTRACT-HOLDERS](docs/launch/CONTRACT-HOLDERS.md): how a holder whose address is a contract (a multisig, a Safe, a contract with an operator) claims, and what to do if it cannot.
 - [`packages/contracts/erc7730/README.md`](packages/contracts/erc7730/README.md): the ERC-7730 clear signing descriptors and their go-live.
 
 ## Layout

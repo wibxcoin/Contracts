@@ -12,7 +12,7 @@ import {
 } from "./Deploy.s.sol";
 
 /// Rehearsal only: two real 2-of-n Safe 1.4.1 (treasury and vault, different owners) from the canonical factory, plus the
-/// config Deploy.s.sol reads.
+/// config Deploy.s.sol reads. The config also pins the keccak256 of the bytes of the snapshot block's meta.json.
 contract RehearsalSafe is Script {
     error NotRehearsalChain(uint256 chainId);
 
@@ -25,6 +25,7 @@ contract RehearsalSafe is Script {
 
     // Storage, so RehearsalSafeHarness (test/) can repoint it.
     string internal configDir = "./script/config/";
+    string internal snapshotDir = "../snapshot/";
 
     function run(address[] memory owners, address[] memory vaultOwners, uint256 snapshotBlock)
         external
@@ -36,7 +37,7 @@ contract RehearsalSafe is Script {
         safe = _create(owners, SALT_NONCE);
         vaultSafe = _create(vaultOwners, VAULT_SALT_NONCE);
         vm.stopBroadcast();
-        _write(vm.getNonce(sender), owners, safe, vaultSafe, snapshotBlock); // Deploy, sent next by the same sender, starts here
+        _write(vm.getNonce(sender), owners, vaultOwners, safe, vaultSafe, snapshotBlock); // Deploy, sent next by the same sender, starts here
     }
 
     function _create(address[] memory owners, uint256 saltNonce) internal returns (address) {
@@ -46,10 +47,12 @@ contract RehearsalSafe is Script {
         return ISafeProxyFactory(SAFE_PROXY_FACTORY).createProxyWithNonce(SAFE_SINGLETON, initializer, saltNonce);
     }
 
-    /// Same keys, order and types as script/config/1.json: snapshotBlock is a decimal string.
+    /// Same keys, order and types as script/config/1.json: snapshotBlock is a decimal string. manifestHash is the hash of
+    /// the raw bytes of meta.json (never of parsed JSON); a missing file fails the rehearsal here.
     function _write(
         uint256 deployerNonce,
         address[] memory owners,
+        address[] memory vaultOwners,
         address safe,
         address vaultSafe,
         uint256 snapshotBlock
@@ -57,10 +60,16 @@ contract RehearsalSafe is Script {
         string memory o = "rehearsalSafe";
         vm.serializeAddress(o, "beneficiary", BENEFICIARY);
         vm.serializeUint(o, "deployerNonce", deployerNonce);
+        vm.serializeBytes32(
+            o,
+            "manifestHash",
+            keccak256(vm.readFileBinary(string.concat(snapshotDir, "out/", vm.toString(snapshotBlock), "/meta.json")))
+        );
         vm.serializeAddress(o, "owners", owners);
         vm.serializeAddress(o, "safe", safe);
         vm.serializeString(o, "snapshotBlock", vm.toString(snapshotBlock));
         vm.serializeUint(o, "threshold", THRESHOLD);
+        vm.serializeAddress(o, "vaultOwners", vaultOwners);
         string memory json = vm.serializeAddress(o, "vaultSafe", vaultSafe);
         vm.writeJson(json, string.concat(configDir, vm.toString(block.chainid), ".json"));
     }

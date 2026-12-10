@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
-import type { Address, Hex } from 'viem';
+import { type Address, type Hex, keccak256, toBytes } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { EXCLUDED, UNREDEEMABLE } from './exclusions.ts';
 import { labelAddress } from './fixture.ts';
@@ -10,6 +10,8 @@ import { DEPLOY_BLOCK, LEGACY_TOKEN, MULTICALL3_BLOCK, type Rpc } from './rpc.ts
 import { shards } from './shards.ts';
 import { snapshot } from './snapshot.ts';
 import { buildTree, MIGRATION_SUPPLY, RESERVE_SUPPLY, type TreeValue } from './tree.ts';
+import { verifyMeta } from './verify.ts';
+import type { Verdict } from './verdicts.ts';
 
 // The tiny fake chain (planner-computed with the repo's buildTree).
 const N = MULTICALL3_BLOCK;
@@ -112,21 +114,40 @@ describe('snapshot on the tiny fake chain', () => {
     expect(`${tree.root} equal=${files['tree.json'] === toJson(tree.dump())}`).toBe(`${ROOT} equal=true`);
   });
 
-  it('meta.json is byte-for-byte the 8-key contract', async () => {
+  it('meta.json is byte-for-byte the 10-key contract', async () => {
     const { files } = await snapshot(chainRpc().rpc, N);
     const want = toJson({
       block: '14353601',
       blockHash: H,
+      excluded: ['0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744', '0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478'],
       generatedBy: 'packages/snapshot snapshot --block 14353601',
       leafCount: 3,
       legacyTotalSupply: '100',
       root: ROOT,
       treasury: TREASURY,
       treeTotal: '95',
+      unredeemable: [
+        '0x000000000000000000000000000000000000dEaD',
+        '0x000000000004444c5dc75cB358380D2e3dE08A90',
+        '0xbB97e381F1d1e94ffa2A5844F6875e6146981009',
+        '0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D',
+        '0xcF83Ee741DfCF03935427d884F64Edd13203C75D',
+      ],
     });
     // Same bytes on one line (tap-flat cannot carry a multi-line failure); no meta value contains '|'.
     const oneLine = (x: string) => x.replaceAll('\n', '|');
     expect(oneLine(files['meta.json'] ?? 'missing')).toBe(oneLine(want));
+  });
+
+  it('the summary carries manifest= the keccak256 of the meta.json bytes', async () => {
+    const { files, summary } = await snapshot(chainRpc().rpc, N);
+    const manifest = keccak256(toBytes(files['meta.json'] as string));
+    expect(`${summary.includes(` root=${ROOT} manifest=${manifest}`)} ${summary.split(' manifest=').length}`).toBe('true 2');
+  });
+
+  it('verifyMeta accepts the generated meta.json', async () => {
+    const { files } = await snapshot(chainRpc().rpc, N);
+    expect(verifyMeta(files['meta.json'] as string)).toEqual([]);
   });
 
   it('the excluded R (balance 5) is not a leaf and its 5 lands in the treasury', async () => {
@@ -253,10 +274,13 @@ describe('snapshot proof shards', () => {
 // The base chain with a code map: A no code, B bytecode, D an EIP-7702 designator.
 const CODED: Chain = { ...TINY, codes: { [B.toLowerCase()]: '0x6080604052', [D.toLowerCase()]: `0xef0100${'ab'.repeat(20)}` } };
 const HACKER: Address = '0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478';
+// The one contract leaf (B) needs a reviewed verdict whenever the report classifies the leaves.
+const B_TREE: Verdict = { address: B, basis: 'bytecode', evidence: 'test', verdict: 'tree' };
+const WITH_B = { report: true, verdicts: [B_TREE] };
 
 describe('snapshot report', () => {
   it('snapshot with { report: true } writes report.json with the classified leaves, the lists and the treasury', async () => {
-    const o = await snapshot(chainRpc(CODED).rpc, N, { report: true }).then(
+    const o = await snapshot(chainRpc(CODED).rpc, N, WITH_B).then(
       ({ files }) => {
         const r = JSON.parse(files['report.json'] ?? '{}') as Record<string, unknown>;
         const meta = JSON.parse(files['meta.json'] ?? '{}') as Meta;
@@ -278,7 +302,13 @@ describe('snapshot report', () => {
         classes: { contract: { count: 1, sum: '35' }, eoa: { count: 1, sum: '50' }, 'eoa-7702': { count: 1, sum: '10' } },
         contracts: [{ account: B, cap: '35' }],
         excluded: [`${R}=5`, `${HACKER}=0`],
-        unredeemable: [`${DEAD}=0`, `${LEGACY_TOKEN}=0`],
+        unredeemable: [
+          `${DEAD}=0`,
+          '0x000000000004444c5dc75cB358380D2e3dE08A90=0',
+          `${LEGACY_TOKEN}=0`,
+          '0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D=0',
+          '0xcF83Ee741DfCF03935427d884F64Edd13203C75D=0',
+        ],
         treasury: TREASURY,
         meta: true,
         md: true,
@@ -289,7 +319,7 @@ describe('snapshot report', () => {
   it('snapshot without the option returns the same 258 files, no report and no getCode call', async () => {
     const plain = chainRpc(CODED);
     const x = await snapshot(plain.rpc, N);
-    const y = await snapshot(chainRpc(CODED).rpc, N, { report: true });
+    const y = await snapshot(chainRpc(CODED).rpc, N, WITH_B);
     const shared = Object.keys(x.files).every((k) => x.files[k] === y.files[k]);
     const extra = Object.keys(y.files).filter((k) => !(k in x.files)).sort().join();
     expect(`files=${Object.keys(x.files).length}/${Object.keys(y.files).length} getCode=${plain.counts.getCode} shared=${shared} extra=${extra}`).toBe(
@@ -298,20 +328,37 @@ describe('snapshot report', () => {
   });
 
   it('with { report: true } the summary carries the per-kind counts', async () => {
-    const { summary } = await snapshot(chainRpc(CODED).rpc, N, { report: true });
-    expect(summary).toBe(`block=${N} leaves=3 treeTotal=95 treasury=${TREASURY} root=${ROOT} eoa=1 eoa-7702=1 contract=1`);
+    const { files, summary } = await snapshot(chainRpc(CODED).rpc, N, WITH_B);
+    const manifest = keccak256(toBytes(files['meta.json'] as string));
+    expect(summary).toBe(`block=${N} leaves=3 treeTotal=95 treasury=${TREASURY} root=${ROOT} manifest=${manifest} eoa=1 eoa-7702=1 contract=1`);
   });
 
   it('a getCode rejection makes snapshot { report: true } reject', async () => {
     const { rpc } = chainRpc({ ...CODED, codeFail: new Error('429 Too Many Requests') });
-    expect(await outcome(snapshot(rpc, N, { report: true }))).toBe('rejected: 429 Too Many Requests');
+    expect(await outcome(snapshot(rpc, N, WITH_B))).toBe('rejected: 429 Too Many Requests');
   });
 
   it('the final hash check runs after classification', async () => {
     const H2: Hex = `0x${'cd'.repeat(32)}`;
     const { rpc, counts } = chainRpc({ ...CODED, hashes: [H, H2] });
-    const o = await outcome(snapshot(rpc, N, { report: true }));
+    const o = await outcome(snapshot(rpc, N, WITH_B));
     expect(`${o} getCode=${counts.getCode}`).toBe(`rejected: block ${N} hash changed between reads: ${H} then ${H2} getCode=3`);
+  });
+
+  it('with report, a contract leaf with no verdict rejects naming it', async () => {
+    expect(await outcome(snapshot(chainRpc(CODED).rpc, N, { report: true, verdicts: [] }))).toBe(`rejected: contract ${B} has no verdict in contract-verdicts.json`);
+  });
+
+  it('with report, a contract leaf whose verdict is unredeemable rejects', async () => {
+    const verdicts: Verdict[] = [{ ...B_TREE, basis: 'verified-source', verdict: 'unredeemable' }];
+    expect(await outcome(snapshot(chainRpc(CODED).rpc, N, { report: true, verdicts }))).toBe(
+      `rejected: contract ${B} is unredeemable in contract-verdicts.json but still a leaf: move it to unredeemable.json`,
+    );
+  });
+
+  it('without report no verdict is needed', async () => {
+    const { files } = await snapshot(chainRpc(CODED).rpc, N, { verdicts: [] });
+    expect((JSON.parse(files['meta.json'] ?? '{}') as Meta).root).toBe(ROOT);
   });
 });
 
@@ -321,25 +368,37 @@ const ART = (rel: string) => readFileSync(new URL(`../out/26438039/${rel}`, impo
 let committed: StandardMerkleTree<TreeValue> | undefined;
 // load validates every leaf hash and every internal node (throws on any tampering).
 const committedTree = () => (committed ??= StandardMerkleTree.load(JSON.parse(ART('tree.json')) as Parameters<typeof StandardMerkleTree.load<TreeValue>>[0]));
-const HEAVY = 120_000; // 18,697 leaf validations and proofs under v8 coverage exceed Vitest's 5 s default
+const HEAVY = 120_000; // 18,694 leaf validations and proofs under v8 coverage exceed Vitest's 5 s default
 
 describe('committed out/26438039', () => {
   const meta = () => JSON.parse(ART('meta.json')) as Meta;
   const report = () => JSON.parse(ART('report.json')) as Report;
 
-  it('meta.json is the canonical 8-key contract with the measured values', () => {
+  it('meta.json is the canonical 10-key contract with the measured values', () => {
     const want = toJson({
       block: '26438039',
       blockHash: '0x1b78f3f7c31cd5816085c215191aa0ec48c699c065ad3da1afafa0506e911a34',
+      excluded: ['0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744', '0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478'],
       generatedBy: 'packages/snapshot snapshot --block 26438039',
-      leafCount: 18697,
+      leafCount: 18694,
       legacyTotalSupply: '11751286309000000000000000000',
-      root: '0x7f0e703b7b4f582547eccf4d2af6b85976b554d2f12eead5d5ac4e0d6a1b8e93',
-      treasury: '662441748983729181406807729',
-      treeTotal: '11337558251016270818593192271',
+      root: '0x0d30a495fb00e463dc9ba859a9274d4026b6ce3885b33d49b12349bff4172eee',
+      treasury: '662793056326857536636589391',
+      treeTotal: '11337206943673142463363410609',
+      unredeemable: [
+        '0x000000000000000000000000000000000000dEaD',
+        '0x000000000004444c5dc75cB358380D2e3dE08A90',
+        '0xbB97e381F1d1e94ffa2A5844F6875e6146981009',
+        '0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D',
+        '0xcF83Ee741DfCF03935427d884F64Edd13203C75D',
+      ],
     });
     const oneLine = (x: string) => x.replaceAll('\n', '|');
     expect(oneLine(ART('meta.json'))).toBe(oneLine(want));
+  });
+
+  it('the committed meta.json passes verifyMeta', () => {
+    expect(verifyMeta(ART('meta.json'))).toEqual([]);
   });
 
   it(

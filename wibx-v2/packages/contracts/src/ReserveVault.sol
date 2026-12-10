@@ -14,6 +14,11 @@ contract ReserveVault is Ownable2Step {
     // False positive: forge lint requires SCREAMING_SNAKE immutables, and TOKEN() is the ABI getter WBX reads.
     // slither-disable-next-line naming-convention
     IERC20 public immutable TOKEN;
+    /// @notice The Migrator this vault is bound to; it can never be the beneficiary.
+    // slither-disable-next-line naming-convention
+    address public immutable MIGRATOR;
+    /// @dev The old token (same literal as `Migrator.OLD`): the Migrator does not exist yet when the vault is built.
+    address private constant OLD_TOKEN = 0xbB97e381F1d1e94ffa2A5844F6875e6146981009;
     address public beneficiary;
     bool public beneficiaryLocked;
 
@@ -22,20 +27,27 @@ contract ReserveVault is Ownable2Step {
     event BeneficiaryLocked(address indexed beneficiary);
 
     error ZeroToken();
+    error ZeroMigrator();
     error ZeroAmount();
     error InvalidBeneficiary(address beneficiary);
     error BeneficiaryUnchanged();
     error BeneficiaryIsLocked();
     error AlreadyLocked();
+    error BeneficiaryMismatch(address expected, address actual);
     error RenounceOwnershipDisabled();
 
-    constructor(IERC20 token_, address owner_, address beneficiary_) Ownable(owner_) {
+    constructor(IERC20 token_, address owner_, address beneficiary_, address migrator_) Ownable(owner_) {
         if (address(token_) == address(0)) revert ZeroToken();
+        if (migrator_ == address(0)) revert ZeroMigrator();
         TOKEN = token_;
+        MIGRATOR = migrator_;
         _setBeneficiary(beneficiary_);
     }
 
-    function withdraw(uint256 amount) external onlyOwner {
+    /// @notice Pays `amount` to the stored beneficiary, and only if it is `expectedBeneficiary`: the signed call
+    /// stays bound to the destination the signer reviewed, even if the beneficiary changes before it executes.
+    function withdraw(uint256 amount, address expectedBeneficiary) external onlyOwner {
+        _requireBeneficiary(expectedBeneficiary);
         if (amount == 0) revert ZeroAmount();
         TOKEN.safeTransfer(beneficiary, amount);
         emit Withdrawn(beneficiary, amount);
@@ -46,7 +58,9 @@ contract ReserveVault is Ownable2Step {
         _setBeneficiary(newBeneficiary);
     }
 
-    function lockBeneficiary() external onlyOwner {
+    /// @notice Locks the beneficiary, and only if it is `expectedBeneficiary` (the one the signer reviewed).
+    function lockBeneficiary(address expectedBeneficiary) external onlyOwner {
+        _requireBeneficiary(expectedBeneficiary);
         if (beneficiaryLocked) revert AlreadyLocked();
         beneficiaryLocked = true;
         emit BeneficiaryLocked(beneficiary);
@@ -56,8 +70,16 @@ contract ReserveVault is Ownable2Step {
         revert RenounceOwnershipDisabled();
     }
 
+    function _requireBeneficiary(address expected) private view {
+        address actual = beneficiary;
+        if (expected != actual) revert BeneficiaryMismatch(expected, actual);
+    }
+
     function _setBeneficiary(address newBeneficiary) private {
-        if (newBeneficiary == address(0) || newBeneficiary == address(this) || newBeneficiary == address(TOKEN)) {
+        if (
+            newBeneficiary == address(0) || newBeneficiary == address(this) || newBeneficiary == address(TOKEN)
+                || newBeneficiary == MIGRATOR || newBeneficiary == OLD_TOKEN
+        ) {
             revert InvalidBeneficiary(newBeneficiary);
         }
         address previous = beneficiary;

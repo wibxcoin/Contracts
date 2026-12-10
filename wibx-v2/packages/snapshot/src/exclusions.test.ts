@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXCLUDED, UNREDEEMABLE, applyExclusions, parseExcluded } from './exclusions.ts';
+import { EXCLUDED, INCIDENT, UNREDEEMABLE, applyExclusions, parseExcluded } from './exclusions.ts';
 import { labelAddress } from './fixture.ts';
 import { toJson } from './json.ts';
 
@@ -16,6 +16,9 @@ const valid = (): Item[] => [
 const flat = (x: unknown): string => JSON.stringify(x, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v));
 const DEAD = '0x000000000000000000000000000000000000dEaD';
 const LEGACY = '0xbB97e381F1d1e94ffa2A5844F6875e6146981009';
+const POOL_MANAGER = '0x000000000004444c5dc75cB358380D2e3dE08A90';
+const VESTING = '0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D';
+const PAIR = '0xcF83Ee741DfCF03935427d884F64Edd13203C75D';
 const thrown = (raw: unknown, ...rest: [string?, ReadonlyArray<{ address: string }>?, string?]): string => {
   try {
     parseExcluded(raw, ...rest);
@@ -41,9 +44,23 @@ describe('excluded.json', () => {
   });
 });
 
+describe('INCIDENT', () => {
+  const script = readFileSync(new URL('../../contracts/script/Deploy.s.sol', import.meta.url), 'utf8');
+  const pinned = [...script.matchAll(/constant (HACKER|SINK) = (0x[0-9a-fA-F]{40});/g)].map((m) => m[2]);
+
+  it('INCIDENT is exactly the addresses of excluded.json', () => {
+    expect(flat(INCIDENT)).toBe(flat(EXCLUDED.map((e) => e.address)));
+  });
+
+  it('every incident address constant in Deploy.s.sol is in INCIDENT, and HACKER is there', () => {
+    const hacker = /constant HACKER = (0x[0-9a-fA-F]{40});/.exec(script)?.[1];
+    expect(`${hacker !== undefined && INCIDENT.includes(hacker as never)} ${pinned.every((a) => INCIDENT.includes(a as never))}`).toBe('true true');
+  });
+});
+
 describe('unredeemable.json', () => {
-  it('UNREDEEMABLE lists exactly the burn address and the legacy token', () => {
-    expect(flat(UNREDEEMABLE.map((e) => e.address))).toBe(flat([DEAD, LEGACY]));
+  it('UNREDEEMABLE lists exactly the burn address, the PoolManager, the legacy token, the vesting contract and the V2 pair', () => {
+    expect(flat(UNREDEEMABLE.map((e) => e.address))).toBe(flat([DEAD, POOL_MANAGER, LEGACY, VESTING, PAIR]));
   });
 
   it('the committed file is in canonical toJson format', () => {

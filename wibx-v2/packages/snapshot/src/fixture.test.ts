@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { erc20Abi, getAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
-import { EXCLUDED } from './exclusions.ts';
+import { EXCLUDED, UNREDEEMABLE } from './exclusions.ts';
 import { DEFAULT_FIXTURE_PATH, DEFAULT_FORK_FIXTURE_PATH, FIXTURE_INPUT, FORK_HOLDERS, forkFixture, labelAddress, makeFixture } from './fixture.ts';
 import { LEGACY_TOKEN, MULTICALL_BATCH_BYTES, type Rpc } from './rpc.ts';
 import { verifyFixture } from './verify.ts';
+import { VERDICTS } from './verdicts.ts';
 
 const ROOT = '0x1142b939219ec6477505771c4de21e2d2d97fe4fcf9b078e33aee47464809a80';
 const MB_COLD_1 = '0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00';
@@ -89,7 +90,7 @@ describe('forkFixture', () => {
     ['0x3F4c7209906fE4e47cD521058dB0a0595FA43fAe', 26194774000000000000000000n],
     ['0x61ed4B62E03798305818607C7160B2AbFF15cFeD', 23175861387697178533266609n],
     ['0xC1AB0c708aA638aD492D99383217C033f0eeaB95', 33610691971473705127213292n],
-    ['0x000000000004444c5dc75cB358380D2e3dE08A90', 351307342815108856233421n],
+    ['0x6131B5fae19EA4f9D964eAc0408E4408b66337b5', 431594005794419112828580n],
     ['0x79aD858cDff50ca6728D2531894001F221e805c7', 657041084370112000000n],
     [RECIPIENT, 411849223197556649048007783n],
     [HACKER, 0n], // excluded with no balance: applyExclusions drops it before buildTree sees the zero
@@ -131,6 +132,11 @@ describe('forkFixture', () => {
     const ok = FORK_HOLDERS.every((a) => getAddress(a) === a);
     const unique = new Set(FORK_HOLDERS.map((a) => a.toLowerCase())).size;
     expect(`${flat(FORK_HOLDERS)} checksummed=${ok} unique=${unique}`).toBe(`${flat(TABLE.map(([a]) => a))} checksummed=true unique=8`);
+  });
+
+  it('no fork holder has an unredeemable verdict or is in UNREDEEMABLE', () => {
+    const banned = new Set([...VERDICTS.filter((v) => v.verdict === 'unredeemable'), ...UNREDEEMABLE].map((x) => x.address.toLowerCase()));
+    expect(FORK_HOLDERS.filter((a) => banned.has(a.toLowerCase())).join()).toBe('');
   });
 
   it('forkFixture reads balanceOf for every holder on the legacy token in one multicall at N', async () => {
@@ -178,7 +184,7 @@ describe('forkFixture', () => {
     const json = readFileSync(DEFAULT_FORK_FIXTURE_PATH, 'utf8');
     const f = parse(json);
     expect(`${flat(verifyFixture(json))} root=${f.root} leaves=${f.leaves.length}`).toBe(
-      '[] root=0xe1a86f6f75055a3bad6191d423239072df9ed81fa6b3ffb257803a96d50501ba leaves=6',
+      '[] root=0xb7aecace881f71c7add062b69860d1e613f0e0dece84a91149e29f505d021100 leaves=6',
     );
   });
 });

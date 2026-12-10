@@ -48,16 +48,56 @@ contract RehearsalTest is DeployTestBase {
         assertEq(ISafe(vaultSafe).getThreshold(), 2);
         assertEq(ISafe(vaultSafe).getOwners(), _vaultOwners3());
         assertTrue(vaultSafe != safe);
-        assertEq(vm.parseJsonKeys(j, "$").length, 7);
+        assertEq(vm.parseJsonKeys(j, "$").length, 9);
+        assertEq(
+            vm.parseJsonBytes32(j, ".manifestHash"), keccak256(vm.readFileBinary("../snapshot/out/26438039/meta.json"))
+        );
         assertEq(vm.parseJsonAddress(j, ".vaultSafe"), vaultSafe);
         assertEq(vm.parseJsonAddress(j, ".beneficiary"), BENEFICIARY);
         assertEq(ReserveVault(vault).owner(), vaultSafe);
         assertEq(vm.parseJsonAddressArray(j, ".owners"), _owners3());
+        assertEq(vm.parseJsonAddressArray(j, ".vaultOwners"), _vaultOwners3());
         assertEq(vm.parseJsonAddress(j, ".safe"), safe);
         assertEq(vm.parseJsonString(j, ".snapshotBlock"), "26438039");
         assertEq(vm.parseJsonUint(j, ".threshold"), 2);
         assertEq(wbx.MIGRATOR(), address(migrator));
+        assertEq(wbx.RESERVE_VAULT(), address(vault));
         assertEq(ISafe(safe).nonce(), 0);
+    }
+
+    /// The keys and their order are what the forge cheatcode writes to disk: the hand-written 31337.json must match.
+    function test_rehearsalSafe_writesKeysInOrder() public {
+        string memory cfg = string.concat(_dir("rehearsal-keys"), "cfg/");
+        vm.createDir(cfg, true);
+        new RehearsalSafeHarness(cfg).run(_owners3(), _vaultOwners3(), N);
+        string[] memory keys = vm.parseJsonKeys(vm.readFile(string.concat(cfg, "31337.json")), "$");
+        string[9] memory want = [
+            "beneficiary",
+            "deployerNonce",
+            "manifestHash",
+            "owners",
+            "safe",
+            "snapshotBlock",
+            "threshold",
+            "vaultOwners",
+            "vaultSafe"
+        ];
+        assertEq(keys.length, want.length);
+        for (uint256 i; i < want.length; ++i) {
+            assertEq(keys[i], want[i]);
+        }
+    }
+
+    /// The committed configs pin the exact bytes of the reviewed meta.json of their snapshot block.
+    function test_committedConfigs_pinTheMetaHash() public view {
+        string[2] memory files = ["./script/config/1.json", "./script/config/31337.json"];
+        for (uint256 i; i < files.length; ++i) {
+            string memory j = vm.readFile(files[i]);
+            assertTrue(vm.keyExistsJson(j, ".manifestHash"), files[i]);
+            string memory meta =
+                string.concat("../snapshot/out/", vm.parseJsonString(j, ".snapshotBlock"), "/meta.json");
+            assertEq(vm.parseJsonBytes32(j, ".manifestHash"), keccak256(vm.readFileBinary(meta)), files[i]);
+        }
     }
 
     /// IN-06: only RehearsalSafe's 31337.json is writable in script/config, so nothing can rewrite 1.json.

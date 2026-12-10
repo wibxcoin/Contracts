@@ -18,12 +18,12 @@ Each item has this format: a title; then the two fields MB reads, **What:** (wha
 
 ### Item 1 — Excluded addresses
 
-**What:** MB confirms that `0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478` is the incident wallet and that `0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744` is controlled by the attacker (it received the whole stolen amount). Both stay out of the tree and are blocked on the new token from the constructor. Every new hop the trail finds at N (Step 4 of the runbook) also needs this confirmation before it joins the list. The new address is recorded only in `packages/snapshot/excluded.json` and in the signed copy of this item, outside the repo (no launch document changes after the launch tag), and the signers read the list again in Step 9.
+**What:** MB confirms that `0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478` is the incident wallet and that `0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744` is controlled by the attacker (it received the whole stolen amount). Both stay out of the tree and are blocked on the new token from the constructor. Every new hop the trail finds at N (Step 4 of the runbook) also needs this confirmation before it joins the list. The new address is recorded only in `packages/snapshot/excluded.json` and in the signed copy of this item, outside the repo (no launch document changes after the launch tag), and the signers read the list again in Step 9. The generator copies it into the `.excluded` of `packages/snapshot/out/$N/meta.json`, which is the list the deploy and `CheckLive` read.
 
 **How to confirm:**
 
 ```sh
-jq -r '.[].address' packages/snapshot/excluded.json
+jq -r '.excluded[]' packages/snapshot/out/$N/meta.json
 ```
 
 It prints exactly the confirmed addresses (today the two above), and each one has the same tx evidence MB has in its own records. The trail at N is in `packages/snapshot/out/analysis/$N/taint.md` (for the candidate, `packages/snapshot/out/analysis/26438039/taint.md`: one hop, no new address).

@@ -8,8 +8,8 @@ import {WBX} from "../src/WBX.sol";
 import {ReserveVault} from "../src/ReserveVault.sol";
 
 /// Deploys the ReserveVault the WBX constructor demands: TOKEN is the address `from`'s next-but-one CREATE
-/// produces (vault at nonce n, WBX at n+1), so the caller must `new WBX(...)` from `from` right after.
-/// `_newWbx` also pins MIGRATOR to n+2: the caller must `new Migrator(wbx, root)` right after it, with no CREATE between.
+/// produces (vault at nonce n, WBX at n+1) and MIGRATOR is the one after (n+2), so the caller must `new WBX(...)`
+/// from `from` right after, then `new Migrator(wbx, root)`, with no CREATE between.
 abstract contract WBXVaultFixture is Test {
     address internal constant VAULT_BENEFICIARY = 0xC1AB0c708aA638aD492D99383217C033f0eeaB95;
 
@@ -19,8 +19,9 @@ abstract contract WBXVaultFixture is Test {
 
     function _vaultFor(address from, address owner_) internal returns (address) {
         address predicted = vm.computeCreateAddress(from, vm.getNonce(from) + 1);
+        address migrator_ = vm.computeCreateAddress(from, vm.getNonce(from) + 2);
         vm.prank(from);
-        return address(new ReserveVault(IERC20(predicted), owner_, VAULT_BENEFICIARY));
+        return address(new ReserveVault(IERC20(predicted), owner_, VAULT_BENEFICIARY, migrator_));
     }
 
     function _newWbx(address safe, uint256 treeTotal, address[] memory blocked) internal returns (WBX) {

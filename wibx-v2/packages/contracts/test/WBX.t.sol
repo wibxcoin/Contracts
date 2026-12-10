@@ -8,6 +8,7 @@ import {
 } from "@openzeppelin/contracts/access/extensions/IAccessControlDefaultAdminRules.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ERC20Capped} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Capped.sol";
+import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import {WBX} from "../src/WBX.sol";
 import {ReserveVault} from "../src/ReserveVault.sol";
 import {WBXVaultFixture} from "./Fixture.t.sol";
@@ -66,6 +67,7 @@ contract WBXTest is WBXVaultFixture {
         assertEq(wbx.defaultAdmin(), safe);
         assertEq(wbx.defaultAdminDelay(), 2 days);
         assertEq(wbx.MIGRATOR(), migrator);
+        assertEq(wbx.RESERVE_VAULT(), address(vault));
         assertTrue(wbx.hasRole(roles[0], safe));
         assertTrue(wbx.hasRole(roles[1], safe));
         assertTrue(wbx.hasRole(roles[2], safe));
@@ -215,7 +217,7 @@ contract WBXTest is WBXVaultFixture {
     function test_constructor_vaultWrongToken_reverts() public {
         address[] memory l = _list2(HACKER, SINK);
         address elsewhere = makeAddr("elsewhere");
-        ReserveVault other = new ReserveVault(IERC20(elsewhere), makeAddr("vaultOwner"), VAULT_BENEFICIARY);
+        ReserveVault other = new ReserveVault(IERC20(elsewhere), makeAddr("vaultOwner"), VAULT_BENEFICIARY, migrator);
         vm.expectRevert(abi.encodeWithSelector(WBX.ReserveWrongToken.selector, address(other), elsewhere));
         new WBX(safe, address(other), migrator, TREE_TOTAL, l);
     }
@@ -462,16 +464,17 @@ contract WBXTest is WBXVaultFixture {
         }
     }
 
-    /// Exact ABI pin: the compiled artifact exposes these 44 functions and nothing else (T-03-25).
-    function test_abiSurface_exactly44Selectors() public view {
+    /// Exact ABI pin: the compiled artifact exposes these 45 functions and nothing else (T-03-25).
+    function test_abiSurface_exactly45Selectors() public view {
         string memory json = vm.readFile("out/WBX.sol/WBX.json");
         string[] memory got = vm.parseJsonKeys(json, ".methodIdentifiers");
-        string[44] memory want = [
+        string[45] memory want = [
             "BLOCKLISTER_ROLE()",
             "DEFAULT_ADMIN_ROLE()",
             "DESTROYER_ROLE()",
             "DOMAIN_SEPARATOR()",
             "MIGRATOR()",
+            "RESERVE_VAULT()",
             "MAX_SUPPLY()",
             "MIGRATION_SUPPLY()",
             "RESERVE_SUPPLY()",
@@ -777,6 +780,142 @@ contract WBXTest is WBXVaultFixture {
         assertEq(wbx.allowance(alice, bob), 10 ether);
     }
 
+    function test_approve_byBlockedOwner_zero_zeroesAllowance() public {
+        _approveAs(bob, carol, 5);
+        _blockBySafe(bob);
+        vm.expectEmit(true, true, false, true, address(wbx));
+        emit IERC20.Approval(bob, carol, 0);
+        vm.prank(bob);
+        assertTrue(wbx.approve(carol, 0));
+        assertEq(wbx.allowance(bob, carol), 0);
+    }
+
+    function test_permit_blockedOwner_zero_consumesNonce_invalidatesOlder() public {
+        _approveAs(alice, bob, 5);
+        _blockBySafe(alice);
+        // both signed at nonce 0: _signPermit reads nonces(owner), so sign before sending either
+        (uint8 v1, bytes32 r1, bytes32 s1) = _signPermit(alicePk, alice, bob, 10 ether);
+        (uint8 v0, bytes32 r0, bytes32 s0) = _signPermit(alicePk, alice, bob, 0);
+        vm.expectEmit(true, true, false, true, address(wbx));
+        emit IERC20.Approval(alice, bob, 0);
+        wbx.permit(alice, bob, 0, block.timestamp, v0, r0, s0);
+        assertEq(wbx.nonces(alice), 1);
+        assertEq(wbx.allowance(alice, bob), 0);
+
+        vm.prank(safe);
+        wbx.unblockAccount(alice);
+        vm.expectPartialRevert(ERC20Permit.ERC2612InvalidSigner.selector);
+        wbx.permit(alice, bob, 10 ether, block.timestamp, v1, r1, s1);
+        assertEq(wbx.allowance(alice, bob), 0);
+    }
+
+    function test_approve_byBlockedOwner_positive_keepsAllowance() public {
+        _approveAs(bob, carol, 5);
+        _blockBySafe(bob);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(bob);
+        wbx.approve(carol, 7);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(bob);
+        wbx.approve(carol, type(uint256).max);
+        assertEq(wbx.allowance(bob, carol), 5);
+    }
+
+    function test_permit_blockedOwner_zero_byBlockedRelayer_works() public {
+        _approveAs(alice, bob, 5);
+        _blockBySafe(alice);
+        (uint8 v, bytes32 r, bytes32 s) = _signPermit(alicePk, alice, bob, 0);
+        vm.prank(HACKER);
+        wbx.permit(alice, bob, 0, block.timestamp, v, r, s);
+        assertEq(wbx.allowance(alice, bob), 0);
+        assertEq(wbx.nonces(alice), 1);
+    }
+
+    /// A zero approve does not cancel a permit signed before the block: only a zero permit with the same nonce does.
+    function test_approve_zero_doesNotCancelOlderPermit() public {
+        (uint8 v, bytes32 r, bytes32 s) = _signPermit(alicePk, alice, bob, 10 ether);
+        _blockBySafe(alice);
+        vm.prank(alice);
+        assertTrue(wbx.approve(bob, 0));
+        vm.prank(safe);
+        wbx.unblockAccount(alice);
+        wbx.permit(alice, bob, 10 ether, block.timestamp, v, r, s);
+        assertEq(wbx.allowance(alice, bob), 10 ether);
+    }
+
+    function _assertOwnerUntouched(
+        address owner,
+        address spender,
+        address to,
+        uint256 ownerBal,
+        uint256 toBal,
+        uint256 allowance_,
+        uint256 nonce
+    ) internal view {
+        assertEq(wbx.balanceOf(owner), ownerBal);
+        assertEq(wbx.balanceOf(to), toBal);
+        assertEq(wbx.allowance(owner, spender), allowance_);
+        assertEq(wbx.nonces(owner), nonce);
+    }
+
+    /// bob holds 10 ether and has granted carol `allowance_` before the Safe blocks him.
+    function _blockedBobWithAllowance(uint256 allowance_) internal {
+        _fund(bob, 10 ether);
+        _approveAs(bob, carol, allowance_);
+        _blockBySafe(bob);
+    }
+
+    function test_transferFrom_blockedOwner_exactAllowance_reverts() public {
+        _blockedBobWithAllowance(50);
+        uint256 toBal = wbx.balanceOf(alice);
+        uint256 nonce = wbx.nonces(bob);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(carol);
+        wbx.transferFrom(bob, alice, 50);
+        _assertOwnerUntouched(bob, carol, alice, 10 ether, toBal, 50, nonce);
+    }
+
+    function test_transferFrom_blockedOwner_partialAllowance_reverts() public {
+        _blockedBobWithAllowance(100);
+        uint256 toBal = wbx.balanceOf(alice);
+        uint256 nonce = wbx.nonces(bob);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(carol);
+        wbx.transferFrom(bob, alice, 50);
+        _assertOwnerUntouched(bob, carol, alice, 10 ether, toBal, 100, nonce);
+    }
+
+    function test_transferFrom_blockedOwner_maxAllowance_reverts() public {
+        _blockedBobWithAllowance(type(uint256).max);
+        uint256 toBal = wbx.balanceOf(alice);
+        uint256 nonce = wbx.nonces(bob);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(carol);
+        wbx.transferFrom(bob, alice, 50);
+        _assertOwnerUntouched(bob, carol, alice, 10 ether, toBal, type(uint256).max, nonce);
+    }
+
+    function test_transferFrom_blockedOwner_zeroValue_reverts() public {
+        _blockedBobWithAllowance(0);
+        uint256 toBal = wbx.balanceOf(alice);
+        uint256 nonce = wbx.nonces(bob);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, bob));
+        vm.prank(carol);
+        wbx.transferFrom(bob, alice, 0);
+        _assertOwnerUntouched(bob, carol, alice, 10 ether, toBal, 0, nonce);
+
+        // second owner, allowance 50
+        _fund(alice, 10 ether);
+        _approveAs(alice, carol, 50);
+        _blockBySafe(alice);
+        uint256 bobBal = wbx.balanceOf(bob);
+        uint256 aliceNonce = wbx.nonces(alice);
+        vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, alice));
+        vm.prank(carol);
+        wbx.transferFrom(alice, bob, 0);
+        _assertOwnerUntouched(alice, carol, bob, 10 ether, bobBal, 50, aliceNonce);
+    }
+
     function test_permit_blockedSpender_reverts() public {
         (uint8 v, bytes32 r, bytes32 s) = _signPermit(alicePk, alice, HACKER, 1);
         vm.expectRevert(abi.encodeWithSelector(WBX.AccountBlocked.selector, HACKER));
@@ -799,6 +938,69 @@ contract WBXTest is WBXVaultFixture {
         assertEq(wbx.totalSupply(), supply - 100 ether);
         assertEq(wbx.cap(), wbx.MAX_SUPPLY());
         assertTrue(wbx.isBlocked(bob));
+    }
+
+    function test_destroy_reserveVault_blocked_reverts() public {
+        _blockBySafe(address(vault));
+        uint256 supply = wbx.totalSupply();
+        vm.expectRevert(abi.encodeWithSelector(WBX.CannotDestroyReserve.selector, address(vault)));
+        vm.prank(safe);
+        wbx.destroyBlackFunds(address(vault));
+        assertEq(wbx.balanceOf(address(vault)), RESERVE);
+        assertEq(wbx.totalSupply(), supply);
+        assertTrue(wbx.isBlocked(address(vault)));
+    }
+
+    function test_destroy_reserveVault_unblocked_reverts() public {
+        uint256 supply = wbx.totalSupply();
+        vm.expectRevert(abi.encodeWithSelector(WBX.CannotDestroyReserve.selector, address(vault)));
+        vm.prank(safe);
+        wbx.destroyBlackFunds(address(vault));
+        assertEq(wbx.balanceOf(address(vault)), RESERVE);
+        assertEq(wbx.totalSupply(), supply);
+        assertFalse(wbx.isBlocked(address(vault)));
+    }
+
+    function test_destroy_reserveVault_anyDestroyer_reverts() public {
+        bytes32 role = wbx.DESTROYER_ROLE();
+        vm.prank(safe);
+        wbx.grantRole(role, carol);
+        uint256 supply = wbx.totalSupply();
+        vm.expectRevert(abi.encodeWithSelector(WBX.CannotDestroyReserve.selector, address(vault)));
+        vm.prank(carol);
+        wbx.destroyBlackFunds(address(vault));
+        _blockBySafe(address(vault));
+        vm.expectRevert(abi.encodeWithSelector(WBX.CannotDestroyReserve.selector, address(vault)));
+        vm.prank(carol);
+        wbx.destroyBlackFunds(address(vault));
+        assertEq(wbx.balanceOf(address(vault)), RESERVE);
+        assertEq(wbx.totalSupply(), supply);
+    }
+
+    function test_destroy_reserveVault_nonDestroyer_reverts() public {
+        bytes32 role = wbx.DESTROYER_ROLE();
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, bob, role));
+        vm.prank(bob);
+        wbx.destroyBlackFunds(address(vault));
+    }
+
+    function test_reserveVault_blockAndUnblock_stillWork() public {
+        vm.expectEmit(true, false, false, false, address(wbx));
+        emit WBX.Blocked(address(vault));
+        _blockBySafe(address(vault));
+        assertTrue(wbx.isBlocked(address(vault)));
+        vm.expectRevert(abi.encodeWithSelector(WBX.CannotDestroyReserve.selector, address(vault)));
+        vm.prank(safe);
+        wbx.destroyBlackFunds(address(vault));
+        assertTrue(wbx.isBlocked(address(vault)));
+        assertEq(wbx.balanceOf(address(vault)), RESERVE);
+
+        vm.expectEmit(true, false, false, false, address(wbx));
+        emit WBX.Unblocked(address(vault));
+        vm.prank(safe);
+        wbx.unblockAccount(address(vault));
+        assertFalse(wbx.isBlocked(address(vault)));
+        assertEq(wbx.balanceOf(address(vault)), RESERVE);
     }
 
     function test_destroy_notBlocked_reverts() public {

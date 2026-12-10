@@ -5,8 +5,23 @@
     "reason": "Burn address: nobody can approve or claim"
   },
   {
+    "address": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+    "evidence": "Verified source (contract PoolManager, solc 0.8.26). It has no ERC-20 approve and no arbitrary external call: outbound calls are the unlock callback, hook callbacks with fixed selectors and ERC-20 transfer or transferFrom. It never emitted an Approval on the legacy token.",
+    "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
+  },
+  {
     "address": "0xbB97e381F1d1e94ffa2A5844F6875e6146981009",
     "evidence": "Legacy token holding its own tokens; its verified ABI has no function that moves the contract's own balance, and isBchHandled is false at block 26438039",
     "reason": "Legacy token contract self-balance: nobody can approve or claim"
+  },
+  {
+    "address": "0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D",
+    "evidence": "Verified source (contract WibxTokenVesting, solc 0.5.0). The only external call is the legacy token transfer; it has no approve and no arbitrary call.",
+    "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
+  },
+  {
+    "address": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
+    "evidence": "Verified source (Uniswap V2 pair, solc 0.5.16). Outbound calls are token transfers and the swap callback; its only approve belongs to the LP token itself. It never emitted an Approval on the legacy token.",
+    "reason": "Contract that cannot approve and claim from its own address: its cap goes to the treasury"
   }
 ]

@@ -203,6 +203,79 @@ test('HYG-02: a file missing at the start is removed, not left partial', { timeo
   } finally { reap(dir, child); }
 });
 
+// The rehearsal owns only chain 31337 files: a mainnet draft left by an interrupted broadcast is the one input
+// finalize/RESUME accept and cannot be regenerated, so it survives (a finalized mainnet deploy) or blocks the run (not finalized).
+function plant(dir, files) {
+  for (const f of files) {
+    mkdirSync(join(dir, 'contracts', f, '..'), { recursive: true });
+    writeFileSync(join(dir, 'contracts', f), `keep ${f}`);
+  }
+}
+
+test('rehearse deletes only its own chain 31337 drafts and dry-run files', { timeout: 60_000 }, async () => {
+  const { dir } = setup();
+  const keep = ['deployments/1.json', 'deployments/drafts/1-2.json', 'deployments/dry-run/1.json'];
+  const own = ['deployments/drafts/31337-0.json', 'deployments/dry-run/31337.json'];
+  plant(dir, [...keep, ...own]);
+  const { child, exited } = run(dir, 'fail');
+  try {
+    assert.notEqual(await exited, 0);
+    assertClobbered(dir);
+    for (const f of keep) assert.equal(readFileSync(join(dir, 'contracts', f), 'utf8'), `keep ${f}`, `${f} must survive`);
+    for (const f of own) assert.equal(existsSync(join(dir, 'contracts', f)), false, `${f} must be removed`);
+  } finally { reap(dir, child); }
+});
+
+const RUN = 'broadcast/Deploy.s.sol/1/run-latest.json';
+
+// The refusal keys on a recorded mainnet broadcast, not on the draft: Deploy.s.sol writes the draft during the
+// simulation, before the Ledger signs, so a declined signing leaves a draft with no broadcast behind it.
+test('rehearse refuses to start while a mainnet broadcast is not finalized, touching nothing', { timeout: 60_000 }, async () => {
+  const { dir, originals } = setup();
+  plant(dir, ['deployments/drafts/1-2.json', RUN, 'deployments/drafts/31337-0.json']);
+  const { child, exited } = run(dir, 'fail');
+  try {
+    assert.notEqual(await exited, 0);
+    assert.equal(existsSync(join(dir, 'forge.pid')), false, 'forge must not run');
+    assert.equal(existsSync(join(dir, 'up')), false, 'anvil must not start');
+    assert.equal(readFileSync(join(dir, 'contracts/deployments/drafts/1-2.json'), 'utf8'), 'keep deployments/drafts/1-2.json');
+    assert.equal(readFileSync(join(dir, 'contracts', RUN), 'utf8'), `keep ${RUN}`);
+    assert.ok(existsSync(join(dir, 'contracts/deployments/drafts/31337-0.json')), 'no destructive step before the refusal');
+    const err = readFileSync(join(dir, 'stderr'), 'utf8');
+    assert.match(err, /rehearse: .*unfinalized mainnet broadcast/);
+    assert.ok(err.includes(RUN) && err.includes('deployments/1.json'), 'the message names the condition that tripped');
+    assert.match(err, /real broadcast/, 'a recorded broadcast is treated as real: stop and escalate');
+    assert.match(err, /never delete the draft or broadcast\/Deploy\.s\.sol\/1\//i, 'the message forbids deleting the draft and the broadcast folder');
+    assert.doesNotMatch(err, /declined|by hand|then remove/, 'no instruction to remove the draft or the broadcast folder, whatever the signing did');
+    assertRestored(dir, originals);
+  } finally { reap(dir, child); }
+});
+
+// Orphan draft of a declined or timed-out signing: no run-latest.json, nothing went on chain, so it must not block.
+test('rehearse is not blocked by a mainnet draft without a recorded broadcast, and keeps it', { timeout: 60_000 }, async () => {
+  const { dir } = setup();
+  plant(dir, ['deployments/drafts/1-2.json']);
+  const { child, exited } = run(dir, 'fail');
+  try {
+    assert.notEqual(await exited, 0);
+    assertClobbered(dir); // the guard let it through: the forge stub ran
+    assert.equal(readFileSync(join(dir, 'contracts/deployments/drafts/1-2.json'), 'utf8'), 'keep deployments/drafts/1-2.json', 'rehearse never deletes a mainnet draft');
+    assert.doesNotMatch(readFileSync(join(dir, 'stderr'), 'utf8'), /unfinalized/);
+  } finally { reap(dir, child); }
+});
+
+test('rehearse is not blocked by a mainnet broadcast that deployments/1.json finalized', { timeout: 60_000 }, async () => {
+  const { dir } = setup();
+  plant(dir, ['deployments/1.json', 'deployments/drafts/1-2.json', RUN]);
+  const { child, exited } = run(dir, 'fail');
+  try {
+    assert.notEqual(await exited, 0);
+    assertClobbered(dir);
+    for (const f of ['deployments/1.json', 'deployments/drafts/1-2.json', RUN]) assert.equal(readFileSync(join(dir, 'contracts', f), 'utf8'), `keep ${f}`, `${f} must survive`);
+    assert.doesNotMatch(readFileSync(join(dir, 'stderr'), 'utf8'), /unfinalized/);
+  } finally { reap(dir, child); }
+});
+
 // The success path must NOT restore: the fork/e2e drift check compares what a good rehearsal regenerated. A full run to
 // "rehearsal OK" needs the whole fork, so this runs the script's own cleanup() with OK=1 and OK="" (the latter proves
 // the extraction works), and pins OK=1 right before "rehearsal OK" and ahead of the HOLD block that ends by SIGTERM.

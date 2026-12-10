@@ -9,9 +9,11 @@ import {Script, console} from "forge-std/Script.sol";
 /// (a WBX.multicall: one line per inner call). Only the closed catalog of SAFE-SIGNING/GOVERNANCE decodes; anything
 /// else (a forbidden or unknown function, no selector, a call to the Safe itself) reverts, so no hash is printed.
 /// Names come from the selector, whatever the `to`: the signer compares the printed `to` in full with
-/// `deployments/1.json` (`.wbx`, or `.reserveVault` for the vault catalog). destroyBlackFunds hashes only through
-/// the 8-argument run, whose last argument is `deployments/1.json` `.reserveVault`: destroyBlackFunds(vault) is
-/// refused (GOVERNANCE "Cofre de reserva"), and without the vault the tool cannot tell, so it refuses every one.
+/// `deployments/1.json` (`.wbx`, or `.reserveVault` for the vault catalog). The vault's withdraw and lockBeneficiary
+/// print the expected beneficiary in full: compare it with the approved address table. destroyBlackFunds hashes
+/// only through the 8-argument run, whose last argument is `deployments/1.json` `.reserveVault`:
+/// destroyBlackFunds(vault) is refused (GOVERNANCE "Cofre de reserva"), and without the vault the tool cannot tell,
+/// so it refuses every one.
 contract SafeTxHash is Script {
     error OperationRefused(uint8 operation);
     error CallToSafeRefused(address safe);
@@ -201,8 +203,9 @@ contract SafeTxHash is Script {
 
     /// The SAFE-SIGNING catalog; kinds: a = address, u = uint256, r = role. WBX (treasury Safe, direct or inside
     /// WBX.multicall): transfer, blockAccount, unblockAccount, destroyBlackFunds, grantRole, revokeRole and the
-    /// admin transfer. ReserveVault (vault Safe, direct only: WBX.multicall runs items on WBX): withdraw,
-    /// setBeneficiary, lockBeneficiary and the Ownable2Step transfer. Everything else is unknown, including approve,
+    /// admin transfer. ReserveVault (vault Safe, direct only: WBX.multicall runs items on WBX): withdraw and
+    /// lockBeneficiary (both carry the expected beneficiary, printed in full in EIP-55), setBeneficiary and the
+    /// Ownable2Step transfer. Everything else is unknown, including approve,
     /// transferFrom, mint, permit, rollbackDefaultAdminDelay, views and multicall itself.
     function _known(bytes4 s, bool batched) internal pure returns (string memory, bytes memory) {
         if (s == 0xa9059cbb) return ("transfer", "au");
@@ -215,9 +218,9 @@ contract SafeTxHash is Script {
         if (s == 0xcefc1429) return ("acceptDefaultAdminTransfer", "");
         if (s == 0xd602b9fd) return ("cancelDefaultAdminTransfer", "");
         if (batched) return ("", "");
-        if (s == 0x2e1a7d4d) return ("withdraw", "u");
+        if (s == 0x00f714ce) return ("withdraw", "ua");
         if (s == 0x1c31f710) return ("setBeneficiary", "a");
-        if (s == 0x65c85fd5) return ("lockBeneficiary", "");
+        if (s == 0xc0e27b6b) return ("lockBeneficiary", "a");
         if (s == 0xf2fde38b) return ("transferOwnership", "a");
         if (s == 0x79ba5097) return ("acceptOwnership", "");
         return ("", "");

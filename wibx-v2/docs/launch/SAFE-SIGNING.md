@@ -21,7 +21,7 @@ CI (`packages/snapshot/src/docs.test.ts`) proves that the EIP-712 template of th
   git diff --name-only "$LAUNCH_TAG" HEAD
   ```
 
-  Without `TAG_OK` (the tag is missing, or it points at another commit): STOP and escalate. Then `git diff --name-only "$LAUNCH_TAG" HEAD` lists only paths that start with `packages/snapshot/excluded.json`, `packages/snapshot/out/`, `packages/contracts/script/config/1.json`, `packages/contracts/deployments/1.json`, `packages/contracts/broadcast/Deploy.s.sol/1/`, `packages/contracts/erc7730/calldata-Migrator.json`, `packages/contracts/erc7730/calldata-WBX.json` or `packages/contracts/erc7730/eip712-permit-WBX.json` (the three descriptors get their chainId 1 entries in the deploy commit of Step 12). In `wibxcoin/Contracts`, where Wibx 2.0 lives in `wibx-v2/`, `git diff --name-only` returns paths from the repo root: each of these carries the `wibx-v2/` prefix (for example `wibx-v2/packages/snapshot/out/`), and any path outside `wibx-v2/` is also STOP. Any other path (code, scripts, documents): STOP and escalate.
+  Without `TAG_OK` (the tag is missing, or it points at another commit): STOP and escalate. Then `git diff --name-only "$LAUNCH_TAG" HEAD` lists only paths that start with `packages/snapshot/excluded.json`, `packages/snapshot/contract-verdicts.json`, `packages/snapshot/unredeemable.json`, `packages/snapshot/out/`, `packages/contracts/script/config/1.json`, `packages/contracts/deployments/1.json`, `packages/contracts/broadcast/Deploy.s.sol/1/`, `packages/contracts/erc7730/calldata-Migrator.json`, `packages/contracts/erc7730/calldata-WBX.json`, `packages/contracts/erc7730/calldata-ReserveVault.json` or `packages/contracts/erc7730/eip712-permit-WBX.json` (the four descriptors get their chainId 1 entries in the deploy commit of Step 12). The two triage files are data paths only while their tests already hold: a new verdict or `unredeemable.json` entry at the final N is a code commit first (Step 4 of `docs/launch/RUNBOOK.md`). In `wibxcoin/Contracts`, where Wibx 2.0 lives in `wibx-v2/`, `git diff --name-only` returns paths from the repo root: each of these carries the `wibx-v2/` prefix (for example `wibx-v2/packages/snapshot/out/`), and any path outside `wibx-v2/` is also STOP. Any other path (code, scripts, documents): STOP and escalate.
 - **`cast safe sign` and `cast safe propose` are not verification.** They sign the hash that the Safe Transaction Service returns, which is exactly the value that is not trusted.
 - **Every signature is on the Ledger.** A private key is never passed in a flag, a file or an environment variable. The seed never leaves the device.
 
@@ -186,7 +186,7 @@ These are the only transactions a signer signs. `$WBX`, `$MIG`, `$SAFE`, `$VAULT
 | Operation | When | How to build the `data` | Path |
 |-----------|------|-------------------------|------|
 | `blockAccount(address)` | Block a new address | `cast calldata "blockAccount(address)" "$X"` | Private path only |
-| `unblockAccount(address)` | Unblock an address | `cast calldata "unblockAccount(address)" "$X"` | Private path only |
+| `unblockAccount(address)` | Unblock an address, only after the review and the wait of the section "Unblocking an address" of `docs/launch/GOVERNANCE.md` | `cast calldata "unblockAccount(address)" "$X"` | Private path only |
 | `blockAccount(migrator)` | Emergency stop. Pre-built and signed in Step 10 of the runbook | `cast calldata "blockAccount(address)" "$MIG"` | Private path only |
 | `unblockAccount(migrator)` | Resume the claims | `cast calldata "unblockAccount(address)" "$MIG"` | Private path only |
 | `destroyBlackFunds(address)` | Only for an address that is already blocked (`cast call "$WBX" "isBlocked(address)(bool)" "$X"` prints `true`), under the headroom rule of `docs/launch/GOVERNANCE.md`. Hashed only with the 8-argument form, `"$VAULT"` last. Never for the vault: `destroyBlackFunds(vault)` is forbidden (section "Reserve vault" of `docs/launch/GOVERNANCE.md`) | `cast calldata "destroyBlackFunds(address)" "$X"` | Private path only |
@@ -203,9 +203,9 @@ The vault Safe (`$VSAFE`) signs only these operations, always with `to` `$VAULT`
 
 | Operation | Safe that signs | When | How to build the `data` | Path |
 |-----------|-----------------|------|-------------------------|------|
-| `withdraw(amount)` | `$VSAFE` | The test withdraw of Step 14 of `docs/launch/RUNBOOK.md` and the withdrawals decided by governance. Always pays the current beneficiary. After the first withdraw `CheckLive` no longer holds | `cast calldata "withdraw(uint256)" "$AMOUNT_WEI"` | Safe{Wallet} UI allowed, with the check below |
-| `setBeneficiary(address)` | `$VSAFE` | Only before the lock, between sub-steps 1 and 2 of Step 14. The test withdraw and the two-provider re-confirmation of Step 14 are repeated for the new destination, recorded as "Final beneficiary", before any lock | `cast calldata "setBeneficiary(address)" "$NEW_BENEFICIARY"` | Safe{Wallet} UI allowed, with the check below |
-| `lockBeneficiary()` | `$VSAFE` | Once, in a tx of its own, only in Step 14, after the test withdraw and the re-read on two providers. Irreversible | `cast calldata "lockBeneficiary()"` | Safe{Wallet} UI allowed, with the check below |
+| `withdraw(amount, expectedBeneficiary)` | `$VSAFE` | The test withdraw of Step 14 of `docs/launch/RUNBOOK.md` and the withdrawals decided by governance. Pays the vault beneficiary only if it is `expectedBeneficiary`; otherwise it reverts with `BeneficiaryMismatch` and nothing moves. After the first withdraw `CheckLive` no longer holds | `cast calldata "withdraw(uint256,address)" "$AMOUNT_WEI" "$BENEFICIARY"` | Safe{Wallet} UI allowed, with the check below |
+| `setBeneficiary(address)` | `$VSAFE` | Only before the lock, between sub-steps 1 and 2 of Step 14. The vault refuses (`InvalidBeneficiary`) the zero address, the vault itself, the WBX, the Migrator and the old token. The test withdraw and the two-provider re-confirmation of Step 14 are repeated for the new destination, recorded as "Final beneficiary", before any lock | `cast calldata "setBeneficiary(address)" "$NEW_BENEFICIARY"` | Safe{Wallet} UI allowed, with the check below |
+| `lockBeneficiary(expectedBeneficiary)` | `$VSAFE` | Once, in a tx of its own, only in Step 14, after the test withdraw and the re-read on two providers. Locks only if the vault beneficiary is `expectedBeneficiary`; otherwise it reverts with `BeneficiaryMismatch`. Irreversible | `cast calldata "lockBeneficiary(address)" "$BENEFICIARY"` | Safe{Wallet} UI allowed, with the check below |
 | `transferOwnership(address)` | `$VSAFE` | Propose a new vault owner, a Safe checked as in the subsection "Vault owner change" of `docs/launch/GOVERNANCE.md` | `cast calldata "transferOwnership(address)" "$NEW_VSAFE"` | Safe{Wallet} UI allowed, with the check below |
 | `transferOwnership(address(0))` (cancel) | `$VSAFE` | Cancel the proposal before it is accepted | `cast calldata "transferOwnership(address)" 0x0000000000000000000000000000000000000000` | Safe{Wallet} UI allowed, with the check below |
 | `acceptOwnership()` | `$NEW_VSAFE` | The new Safe accepts the proposal, with its own nonce | `cast calldata "acceptOwnership()"` | Safe{Wallet} UI allowed, with the check below |
@@ -213,7 +213,7 @@ The vault Safe (`$VSAFE`) signs only these operations, always with `to` `$VAULT`
 The `safeTxHash` of each one comes from the tool, for the Safe and the nonce of whoever signs:
 
 ```sh
-DATA="$(cast calldata "withdraw(uint256)" "$AMOUNT_WEI")"
+DATA="$(cast calldata "withdraw(uint256,address)" "$AMOUNT_WEI" "$BENEFICIARY")"
 NONCE="$(ETH_RPC_URL="$MY_RPC" cast call "$VSAFE" "nonce()(uint256)" | cut -d' ' -f1)"
 (cd packages/contracts && forge script script/SafeTxHash.s.sol --sig "run(uint256,address,address,uint256,bytes,uint8,uint256)" 1 "$VSAFE" "$VAULT" 0 "$DATA" 0 "$NONCE")
 ```
@@ -228,6 +228,7 @@ NONCE="$(ETH_RPC_URL="$MY_RPC" cast call "$NEW_VSAFE" "nonce()(uint256)" | cut -
 
 - The Safe and the `to` the UI shows must be `$VSAFE` (or `$NEW_VSAFE`, for the accept) and `$VAULT`. Anything else: refuse.
 - The tool prints `call to <VAULT> value 0` and the decoded call: compare both with the catalog line.
+- `$BENEFICIARY` is the destination of the "Reference addresses" table of `docs/launch/RUNBOOK.md` (`$NEW_BENEFICIARY` after an approved change made before the lock), never a value read from the vault being signed. The tool prints it in full in the decoded line (`withdraw(<amount>, <beneficiary>)` or `lockBeneficiary(<beneficiary>)`): compare it with that table, digit by digit.
 - Outside this catalog the vault Safe signs nothing: in particular `renounceOwnership()`, which always reverts (the tool refuses it with `CallForbidden`), and any call to the Safe itself.
 - Examples with computed values: section "Vault example (rehearsal)".
 
@@ -258,9 +259,9 @@ Practice before the go-live with the rehearsal addresses (chainId `1`, nonce `0`
 **Command:**
 
 ```sh
-cast calldata "withdraw(uint256)" 1000000000000000000000
+cast calldata "withdraw(uint256,address)" 1000000000000000000000 0xC1AB0c708aA638aD492D99383217C033f0eeaB95
 cast calldata "setBeneficiary(address)" 0x14dC79964da2C08b23698B3D3cc7Ca32193d9955
-cast calldata "lockBeneficiary()"
+cast calldata "lockBeneficiary(address)" 0x14dC79964da2C08b23698B3D3cc7Ca32193d9955
 cast calldata "transferOwnership(address)" 0xa0Ee7A142d267C1f36714E4a8F75612F20a79720
 cast calldata "transferOwnership(address)" 0x0000000000000000000000000000000000000000
 (cd packages/contracts && forge script script/SafeTxHash.s.sol --sig "run(uint256,address,address,uint256,bytes,uint8,uint256)" 1 0xe10d54FB65988bD998a863663Fa7c24b06b0fA10 0xC8cd5832f11e54b4aBB6eb980F9E38dDFE5b570c 0 "$DATA" 0 0)
@@ -272,11 +273,13 @@ The last line runs once per operation, with the `data` printed by the matching `
 
 | Operation | `data` | `safeTxHash` |
 |-----------|--------|--------------|
-| `withdraw(1000e18)` | `0x2e1a7d4d00000000000000000000000000000000000000000000003635c9adc5dea00000` | `0x2ccf3c8e86bd91c6d35113ad90ec072023851f25b905eb1635ca678803a8b424` |
+| `withdraw(1000e18, 0xC1AB0c708aA638aD492D99383217C033f0eeaB95)` | `0x00f714ce00000000000000000000000000000000000000000000003635c9adc5dea00000000000000000000000000000c1ab0c708aa638ad492d99383217c033f0eeab95` | `0xfb9b9297258bbfdca69e75f423756817e61d5216647e2e8994d67217bd4fca57` |
 | `setBeneficiary(0x14dC79964da2C08b23698B3D3cc7Ca32193d9955)` | `0x1c31f71000000000000000000000000014dc79964da2c08b23698b3d3cc7ca32193d9955` | `0x453b776e60386f53c1568e5221fb26235b40f584656165d45b21895d4f5e4e1a` |
-| `lockBeneficiary()` | `0x65c85fd5` | `0xa607c961b15e1714a230434569172fc399bbb242355cd8a98e7db59258a62cd4` |
+| `lockBeneficiary(0x14dC79964da2C08b23698B3D3cc7Ca32193d9955)` | `0xc0e27b6b00000000000000000000000014dc79964da2c08b23698b3d3cc7ca32193d9955` | `0x09c9886672a6613f5974fa9adde75eb2ef8b5992ba5ecdd0b8817e7723ec4178` |
 | `transferOwnership(0xa0Ee7A142d267C1f36714E4a8F75612F20a79720)` | `0xf2fde38b000000000000000000000000a0ee7a142d267c1f36714e4a8f75612f20a79720` | `0xdbe2f31c1fdaad3c689672baad2e448cdfaa4be3c4fb0556f6582533d2b4778b` |
 | `transferOwnership(address(0))` (cancel) | `0xf2fde38b0000000000000000000000000000000000000000000000000000000000000000` | `0xb2bc98477a7a76b96ba229e103798c1560cb7edf447c12d71d571c8137457f4f` |
+
+The withdraw pays the original beneficiary (`beneficiary` of `deployments/31337.json`) and the lock names the new one (`NEW_BENEFICIARY`, after the `setBeneficiary` of the rehearsal).
 
 `acceptOwnership()` (`0x79ba5097`) has no line: the signer is the new Safe, so the hash uses `$NEW_VSAFE` and its nonce. Any difference, in any digit: STOP.
 

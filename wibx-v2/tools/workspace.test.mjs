@@ -66,11 +66,25 @@ test('WS-03: ci script runs every gate in order', () => {
   assert.match(read('packages/contracts/test/ReserveVault.halmos.t.sol'), /contract ReserveVaultHalmosTest\b/);
 });
 
+test('deploy drafts and simulations stay out of git status', () => {
+  // A broadcast draft or a dry-run file is never the record; only the finalized deployments/<chainId>.json is.
+  const ignored = (p) => spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: root }).status;
+  assert.equal(ignored('packages/contracts/deployments/dry-run/31337.json'), 0);
+  assert.equal(ignored('packages/contracts/deployments/drafts/31337-2.json'), 0);
+  assert.equal(ignored('packages/contracts/deployments/31337.json'), 1);
+});
+
+test('snapshot artifacts are text with eol=lf, so the manifest hash is checkout-independent', () => {
+  const f = 'packages/snapshot/out/26438039/meta.json';
+  const attrs = spawnSync('git', ['check-attr', 'text', 'eol', '--', f], { cwd: root, encoding: 'utf8' }).stdout;
+  assert.equal(attrs, `${f}: text: set\n${f}: eol: lf\n`);
+});
+
 test('SIGN-04: erc7730 lint script and hash pin', () => {
   const lint = JSON.parse(read('packages/contracts/package.json')).scripts.erc7730;
   // Version guard like slither/halmos: the interpreter on the entry point's shebang reports the installed erc7730.
   const guard = `[ "$("$(sed -n '1s/^#!//p' "$(command -v erc7730)")" -c 'import importlib.metadata as m;print(m.version("erc7730"))')" = 1.0.13 ] && `;
-  assert.equal(lint, `${guard}erc7730 lint --v2 erc7730/calldata-Migrator.json erc7730/calldata-WBX.json erc7730/eip712-permit-WBX.json`);
+  assert.equal(lint, `${guard}erc7730 lint --v2 erc7730/calldata-Migrator.json erc7730/calldata-ReserveVault.json erc7730/calldata-WBX.json erc7730/eip712-permit-WBX.json`);
   const req = read('packages/contracts/erc7730-requirements.txt');
   assert.match(req, /^erc7730==1\.0\.13 \\$/m);
   assert.ok(req.includes('--hash=sha256:'), 'hash-pinned requirements');

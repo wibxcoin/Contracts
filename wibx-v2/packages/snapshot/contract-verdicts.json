@@ -1,0 +1,116 @@
+[
+  {
+    "address": "0x000000000004444c5dc75cB358380D2e3dE08A90",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract PoolManager, solc 0.8.26). It has no ERC-20 approve and no arbitrary external call: outbound calls are the unlock callback, hook callbacks with fixed selectors and ERC-20 transfer or transferFrom. It never emitted an Approval on the legacy token.",
+    "verdict": "unredeemable"
+  },
+  {
+    "address": "0x000000fee13a103A10D593b9AE06b3e05F2E7E1c",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract FeeCollector, solc 0.8.19). swapBalance and setUniversalRouter are owner-only, so no third party can make it call the Migrator; the owner could. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x06CFf7088619C7178F5e14f0B119458d08d2f5ef",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 22777 bytes that dispatches many swap and flash-loan callbacks and has a generic external call surface, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x07197a25bF7297C2c41dd09a79160D05b6232BcF",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 3919 bytes with 4 selectors, every entry point restricted to a hard-coded owner address, fixed-selector outbound calls and no approve selector. Bytecode alone is not enough to take the right away. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x212b32f8AB8A1b5751632ba0729149c5Db98348a",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract WalletSimple, multisig). Signers can send arbitrary calldata to any target, so it can approve the Migrator and claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x3B4C5c67e60C34b0EA78fB5dEFd09Eb83B5AF9c1",
+    "basis": "verified-source",
+    "evidence": "Verified source (solc 0.5.4). A proxy to a fixed verified wallet implementation whose invoke is callable by authorised modules; the enabled modules were not enumerated, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x3E07bE15370D8B12D80A159a7ef14B9e51869497",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract FulfillHelper, solc 0.8.28). fulfillWithERC20 is restricted to an immutable solver and can call protocols whitelisted by a guardian. It approved the legacy token before, so it can claim if both act.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract MetaAggregationRouterV2, solc 0.8.9). swapGeneric calls only owner-whitelisted targets; the whitelist was not enumerated, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 22786 bytes with role-based access control and a generic callBytes call surface, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x6E4141d33021b52C91c28608403db4A0FFB50Ec6",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode with an owner-gated executor registry plus callBytes and rescueFunds selectors, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x7b4e9914c7F8189Ce89f1e24A7F5729e936b01Cb",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 7455 bytes with owner-gated entry points and fixed-selector calls to a Uniswap V2 router and pairs; no claim selector was found. Bytecode alone is not enough to take the right away. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x848B519dF533Db837103a56209D08cE35D2548D4",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 5315 bytes with Uniswap V2 liquidity selectors; its legacy-token approvals all went to the Uniswap V2 Router02. Bytecode alone is not enough to take the right away. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x8F10B468b06c6FD214B65F87778827F7D113f996",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 13529 bytes with a generic callBytes call surface. It approved the legacy token before, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0x9008D19f58AAbD9eD0D60971565AA8510560ab41",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract GPv2Settlement, solc 0.7.6). settle is restricted to registered solvers whose interactions are arbitrary calls from the contract. It approved the legacy token before, so it can claim if a solver acts.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0xBb365c77487CDe86efd1E330F334DF9f03173a83",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 5895 bytes with no selector dispatch table and many external calls, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D",
+    "basis": "verified-source",
+    "evidence": "Verified source (contract WibxTokenVesting, solc 0.5.0). The only external call is the legacy token transfer; it has no approve and no arbitrary call.",
+    "verdict": "unredeemable"
+  },
+  {
+    "address": "0xcF83Ee741DfCF03935427d884F64Edd13203C75D",
+    "basis": "verified-source",
+    "evidence": "Verified source (Uniswap V2 pair, solc 0.5.16). Outbound calls are token transfers and the swap callback; its only approve belongs to the LP token itself. It never emitted an Approval on the legacy token.",
+    "verdict": "unredeemable"
+  },
+  {
+    "address": "0xD55B8f62f59160Ba1C7327284f35cb7B8b798B6F",
+    "basis": "verified-source",
+    "evidence": "Verified Safe proxy, version 1.4.1, threshold 1 of 1. It can send arbitrary transactions and approved the legacy token before.",
+    "verdict": "tree"
+  },
+  {
+    "address": "0xF9f93c07993ed37B27C5d2DA7865c36DB707C271",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 16381 bytes with an unlock callback; it approved only Permit2 on the legacy token, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
+    "verdict": "tree"
+  }
+]

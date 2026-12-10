@@ -18,7 +18,7 @@ contract MigratorForkTest is WBXVaultFixture {
     uint256 internal constant OLD_SUPPLY_AT_N = 11751286309000000000000000000;
     address internal constant MB_COLD_1 = 0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00;
     address internal constant BCH_HOLDER = 0xC1AB0c708aA638aD492D99383217C033f0eeaB95;
-    address internal constant POOL_MANAGER = 0x000000000004444c5dc75cB358380D2e3dE08A90; // contract holder
+    address internal constant CONTRACT_HOLDER = 0x6131B5fae19EA4f9D964eAc0408E4408b66337b5; // contract holder that stays in the tree
     address internal constant EOA_7702 = 0x79aD858cDff50ca6728D2531894001F221e805c7;
     address internal constant HACKER = 0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478;
     address internal constant SINK = 0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744;
@@ -92,7 +92,7 @@ contract MigratorForkTest is WBXVaultFixture {
     // A pranked contract approve proves the Migrator does not discriminate on code,
     // not that the contract itself can act (R2-01).
     function test_fork_partialThenRest_contractAnd7702Holders() public {
-        address[2] memory who = [POOL_MANAGER, EOA_7702];
+        address[2] memory who = [CONTRACT_HOLDER, EOA_7702];
         for (uint256 i = 0; i < 2; ++i) {
             FixtureTest.Leaf storage l = leafOf[who[i]];
             uint256 half = l.cap / 2;

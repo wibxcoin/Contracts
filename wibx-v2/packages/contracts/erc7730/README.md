@@ -8,6 +8,7 @@ instead of raw calldata. Project site: https://wibx.io
 | File | Shows |
 |------|-------|
 | `calldata-Migrator.json` | `claim` as "Migrate WBX to v2", with the amount in legacy WBX |
+| `calldata-ReserveVault.json` | `withdraw` ("Withdraw WBX from vault"), `setBeneficiary` ("Change vault beneficiary") and `lockBeneficiary` ("Lock vault beneficiary"), each with the beneficiary spelled out and, for `withdraw`, the amount in WBX. For direct calls on the vault only (see "Vault Safe signers") |
 | `calldata-WBX.json` | `transfer` ("Send WBX"), `approve` ("Approve WBX spending"), `transferFrom` ("Send WBX from another account"), on-chain `permit` ("Submit WBX permit") and `multicall` ("Batch WBX actions", each inner call rendered with this same descriptor) |
 | `eip712-permit-WBX.json` | The EIP-712 `Permit` message ("Authorize WBX spending"), domain `WiBX Utility Token` / `1` |
 
@@ -19,16 +20,17 @@ It does not resolve here; the linter is run with `--v2` explicitly.
 ## Checks
 
 ```bash
-pnpm --filter @wibx/contracts run erc7730          # erc7730 lint --v2 on the three files
+pnpm --filter @wibx/contracts run erc7730          # erc7730 lint --v2 on the four files
 forge test --match-contract ERC7730Test             # descriptor vs compiled contracts and predicted addresses
 ```
 
-- The lint script lists the three files and never the folder: the linter treats any file whose name starts with
+- The lint script lists the four files and never the folder: the linter treats any file whose name starts with
   `calldata`/`eip712` as a descriptor, so future `testsv2` files would be linted by mistake.
 - Before mainnet deployment the linter prints `Could not fetch ABI` (chain 31337 is not on Sourcify or Etherscan)
   and skips the field checks. `ERC7730Test` covers them: selectors derived from each format key, field paths equal
   to the parameter names, the `Permit` typehash (by executing a real permit signed with it), the EIP-712 domain,
-  token metadata (name, ticker, decimals) and deployment addresses. It also pins the text the holder reads: the
+  token metadata (name, ticker, decimals), the vault amount unit (`base` and `decimals` read from the token) and
+  deployment addresses (the vault one must be the CREATE of the deployer at its nonce). It also pins the text the holder reads: the
   label of every field (`Amount` vs `Snapshot balance`, `From` vs `To`), the exact text of every
   `interpolatedIntent` (so a swapped `{from}`/`{to}` or `{owner}`/`{spender}`, or `{cap}` in `claim`, fails), and
   the "Unlimited" threshold `constants.max` = 2^255. The linter checks none of these.
@@ -50,7 +52,8 @@ differ from ours. Run the registry linter at go-live (step 5 below).
 ## Addresses
 
 - The descriptors only carry chainId 31337 (the local mainnet-fork rehearsal). Those addresses are derived by
-  `Deploy._predicted` from `deployments/<id>.json .deployer` and `script/config/<id>.json .deployerNonce`.
+  `Deploy._predicted` from `deployments/<id>.json .deployer` and `script/config/<id>.json .deployerNonce`; the vault
+  address is the CREATE of that deployer at that same nonce.
 - When `deployments/1.json` exists, `ERC7730Test` fails until each descriptor gets a chainId 1 entry, and it only
   accepts the value computed by `_predicted` (EIP-55). No mainnet address is ever typed by hand.
 
@@ -90,16 +93,24 @@ not checked yet (go-live step 3). If it falls back to blind signing, holders sen
 transactions. A multicall that contains an admin call shows that call as unknown; Safe signers verify admin batches
 with `script/SafeTxHash.s.sol`.
 
+## Vault Safe signers
+
+The vault descriptor serves direct calls to the vault (a future owner that is an EOA or a Safe module). The vault owner
+is the vault Safe, so its signers sign a Safe EIP-712 transaction, and on that path
+the Ledger shows hashes and not the beneficiary. The control there is `SafeTxHash` (`script/SafeTxHash.s.sol`, "Vault catalog" in
+`docs/launch/SAFE-SIGNING.md`): every hash the device shows must equal one the tool printed, and the expected
+beneficiary comes from the approved address table.
+
 ## Go-live (human, in order)
 This list runs inside `docs/launch/RUNBOOK.md`: item 2 is part of Step 12, whose deploy commit carries the
-chainId 1 entries of the three descriptors, and items 3 to 7 (Ledger, `testsv2`, registry lint, PR, CAL) are Step 16.
+chainId 1 entries of the four descriptors, and items 3 to 7 (Ledger, `testsv2`, registry lint, PR, CAL) are Step 16.
 
-1. Deploy, then verify both contracts on Etherscan and Sourcify.
+1. Deploy, then verify every deployed contract on Etherscan and Sourcify.
 2. Add the chainId 1 entry to each descriptor, then run `forge test --match-contract ERC7730Test` and
    `pnpm --filter @wibx/contracts run erc7730`.
 3. On a physical Ledger, load the descriptors with the ERC-7730 Tester
    (`app.devicesdk.ledger.com/clear-signing-tools`) and check: `claim`, `transfer`, `approve`, `transferFrom`,
-   EIP-712 `Permit`, `multicall`, and the legacy token `approve` through the real dApp path.
+   EIP-712 `Permit`, `multicall`, `withdraw`, `setBeneficiary`, `lockBeneficiary` as direct calls on the vault (a descriptor check only, not the vault Safe signing path), and the legacy token `approve` through the real dApp path.
 4. Build `testsv2` (one case per function in `display.formats`; follow an existing entity such as `registry/uma`
    or `registry/flare`). Unsigned EIP-1559 transactions:
 
@@ -112,7 +123,7 @@ chainId 1 entries of the three descriptors, and items 3 to 7 (Ledger, `testsv2`,
    redirects). Copy the descriptors to `registry/wibx/` keeping only chainId 1, then lint with the registry's tools:
 
    ```bash
-   for f in calldata-Migrator.json calldata-WBX.json eip712-permit-WBX.json; do
+   for f in calldata-Migrator.json calldata-ReserveVault.json calldata-WBX.json eip712-permit-WBX.json; do
      jq 'walk(if type == "object" and has("deployments") then .deployments |= map(select(.chainId == 1)) else . end)' \
        "erc7730/$f" > "$REG/registry/wibx/$f"
    done
@@ -128,7 +139,7 @@ chainId 1 entries of the three descriptors, and items 3 to 7 (Ledger, `testsv2`,
 
 Fill every `<...>` placeholder from `deployments/1.json` at go-live; never type an address.
 
-Title: `Add WiBX (WBX v2 token and Migrator)`
+Title: `Add WiBX (WBX v2 token, Migrator and reserve vault)`
 
 ```markdown
 Adds clear-signing descriptors for WiBX (https://wibx.io) on Ethereum mainnet, in `registry/wibx/`:
@@ -138,10 +149,12 @@ Adds clear-signing descriptors for WiBX (https://wibx.io) on Ethereum mainnet, i
 - `eip712-permit-WBX.json`: EIP-2612 `Permit` for the same token (domain `WiBX Utility Token`, version `1`)
 - `calldata-Migrator.json`: `claim` on the migration contract at `<deployments/1.json .migrator>`, which burns
   legacy WBX (`0xbB97e381F1d1e94ffa2A5844F6875e6146981009`, already in the Ledger CAL) and mints WBX v2 1:1
+- `calldata-ReserveVault.json`: `withdraw`, `setBeneficiary`, `lockBeneficiary` on the reserve vault at
+  `<deployments/1.json .reserveVault>`
 
 Verification:
-- Etherscan: <link for .wbx>, <link for .migrator>
-- Sourcify: <link for .wbx>, <link for .migrator>
+- Etherscan: <link for .wbx>, <link for .migrator>, <link for .reserveVault>
+- Sourcify: <link for .wbx>, <link for .migrator>, <link for .reserveVault>
 
 `testsv2/` has one case per function. Descriptors pass `erc7730 lint --require-verified` with the registry's linter
 and were checked on a physical Ledger with the ERC-7730 Tester.

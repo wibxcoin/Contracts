@@ -1,6 +1,7 @@
 {
   "beneficiary": "0xC1AB0c708aA638aD492D99383217C033f0eeaB95",
   "deployerNonce": 2,
+  "manifestHash": "0xb0ebcfc2627d4a89e7b48f66f7525da2ab7e7eb9d76f9a76b2b7d1b481fb86c9",
   "owners": [
     "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
     "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
@@ -9,5 +10,10 @@
   "safe": "0x65b9014Edcca2FA118C86395fE616416396d5d87",
   "snapshotBlock": "26438039",
   "threshold": 2,
+  "vaultOwners": [
+    "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+    "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
+    "0x976EA74026E726554dB657fA54763abd0C3a0aa9"
+  ],
   "vaultSafe": "0xe10d54FB65988bD998a863663Fa7c24b06b0fA10"
 }

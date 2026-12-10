@@ -39,7 +39,7 @@ test('buildInputs reads the 31337 deployment and snapshot from the repo', () => 
         wbx: '0x54B4c9DbEBE49AF407246d62f0b4f2A3F85CaDA9',
         migrator: '0x0A56757D3B182900437117fDd8FD92f8235dc8f1',
         oldToken: '0xbB97e381F1d1e94ffa2A5844F6875e6146981009',
-        root: '0x7f0e703b7b4f582547eccf4d2af6b85976b554d2f12eead5d5ac4e0d6a1b8e93',
+        root: '0x0d30a495fb00e463dc9ba859a9274d4026b6ce3885b33d49b12349bff4172eee',
         snapshotBlock: '26438039',
         deployBlock: '26440434',
       },

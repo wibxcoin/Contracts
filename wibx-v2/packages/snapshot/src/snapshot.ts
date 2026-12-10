@@ -1,4 +1,4 @@
-import type { Hex } from 'viem';
+import { type Hex, keccak256, toBytes } from 'viem';
 import { readBalances } from './balances.ts';
 import { classify, type Kind } from './classify.ts';
 import { applyExclusions, EXCLUDED, UNREDEEMABLE } from './exclusions.ts';
@@ -8,11 +8,16 @@ import { toJson } from './json.ts';
 import { buildReport, renderReportMd } from './report.ts';
 import { type Rpc, resolveBlock } from './rpc.ts';
 import { buildTree, MIGRATION_SUPPLY } from './tree.ts';
+import { assertVerdicts, type Verdict, VERDICTS } from './verdicts.ts';
 
 // The production pipeline at a finalized N. Pure: returns every out/<N>/ file (relative path → bytes)
 // and touches no filesystem, so the caller writes only after the whole run succeeded. No clock, no
 // git SHA: two runs on the same chain are byte-identical.
-export async function snapshot(rpc: Rpc, n: bigint, { report = false }: { report?: boolean } = {}): Promise<{ files: Record<string, string>; summary: string }> {
+export async function snapshot(
+  rpc: Rpc,
+  n: bigint,
+  { report = false, verdicts = VERDICTS }: { report?: boolean; verdicts?: readonly Verdict[] } = {},
+): Promise<{ files: Record<string, string>; summary: string }> {
   const block = await resolveBlock(rpc, n);
   // Every listed address is always read, even with no Transfer (its balance is reported at N).
   const candidates = await discoverHolders(
@@ -35,12 +40,14 @@ export async function snapshot(rpc: Rpc, n: bigint, { report = false }: { report
     'meta.json': toJson({
       block: String(n),
       blockHash: block.hash,
+      excluded: EXCLUDED.map((e) => e.address),
       generatedBy: `packages/snapshot snapshot --block ${n}`,
       leafCount: tree.length,
       legacyTotalSupply: String(totalSupply),
       root: tree.root,
       treasury: String(treasury),
       treeTotal: String(treeTotal),
+      unredeemable: UNREDEEMABLE.map((e) => e.address),
     }),
   };
   for (const [k, shard] of Object.entries(shards(tree))) files[`proofs/${k}.json`] = shard;
@@ -49,6 +56,8 @@ export async function snapshot(rpc: Rpc, n: bigint, { report = false }: { report
     // Report-only (never changes the root), so verify skips it.
     const accounts = values.map(([a]) => a);
     const k = await classify(rpc, block, accounts);
+    // Only here are leaves classified: a contract without a reviewed verdict stops the run before anything is written.
+    assertVerdicts(accounts.map((a, i) => [a, k[i] as Kind] as const), verdicts);
     // Every listed address is a candidate, so its balance is always present.
     const of = new Map(balances.map(([a, b]) => [a.toLowerCase(), b]));
     const listed = (xs: typeof EXCLUDED) => xs.map((e) => ({ address: e.address, balance: of.get(e.address.toLowerCase()) as bigint, reason: e.reason }));
@@ -68,5 +77,5 @@ export async function snapshot(rpc: Rpc, n: bigint, { report = false }: { report
   // different hash means discovery may have seen another chain (also re-checks N ≤ finalized).
   const end = await resolveBlock(rpc, n);
   if (end.hash !== block.hash) throw new Error(`block ${n} hash changed between reads: ${block.hash} then ${end.hash}`);
-  return { files, summary: `block=${n} leaves=${tree.length} treeTotal=${treeTotal} treasury=${treasury} root=${tree.root}${kinds}` };
+  return { files, summary: `block=${n} leaves=${tree.length} treeTotal=${treeTotal} treasury=${treasury} root=${tree.root} manifest=${keccak256(toBytes(files['meta.json'] as string))}${kinds}` };
 }
