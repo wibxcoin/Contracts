@@ -1,0 +1,75 @@
+# WBX snapshot report at block 26438039
+
+- Block N: 26438039 (hash `0x1b78f3f7c31cd5816085c215191aa0ec48c699c065ad3da1afafa0506e911a34`)
+- Merkle root: `0x0d30a495fb00e463dc9ba859a9274d4026b6ce3885b33d49b12349bff4172eee`
+- Leaves: 18694
+- Legacy totalSupply(N): 11751286309000000000000000000 wei
+- Each leaf is classified from its account code at N. An EIP-7702 delegated EOA (code 0xef0100 + 20-byte address) counts as an EOA. Contracts stay in the tree.
+
+## Leaves by kind
+
+| kind | count | sum (wei) |
+|------|-------|-----------|
+| EOA | 18646 | 11334138938463850976020149363 |
+| EOA (EIP-7702 delegated) | 32 | 2482557911765133549411301 |
+| EOA total | 18678 | 11336621496375616109569560664 |
+| Contract | 16 | 585447297526353793849945 |
+| All leaves | 18694 | 11337206943673142463363410609 |
+
+## Contract leaves
+
+| # | account | cap (wei) |
+|---|---------|-----------|
+| 1 | `0x000000fee13a103A10D593b9AE06b3e05F2E7E1c` | 4380409221847936 |
+| 2 | `0x06CFf7088619C7178F5e14f0B119458d08d2f5ef` | 1 |
+| 3 | `0x07197a25bF7297C2c41dd09a79160D05b6232BcF` | 136398258036029980358673 |
+| 4 | `0x212b32f8AB8A1b5751632ba0729149c5Db98348a` | 10000000000000000000 |
+| 5 | `0x3B4C5c67e60C34b0EA78fB5dEFd09Eb83B5AF9c1` | 80000000000000000 |
+| 6 | `0x3E07bE15370D8B12D80A159a7ef14B9e51869497` | 13398453241377562237247 |
+| 7 | `0x6131B5fae19EA4f9D964eAc0408E4408b66337b5` | 431594005794419112828580 |
+| 8 | `0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0` | 1 |
+| 9 | `0x6E4141d33021b52C91c28608403db4A0FFB50Ec6` | 1 |
+| 10 | `0x7b4e9914c7F8189Ce89f1e24A7F5729e936b01Cb` | 3988148506180476603475 |
+| 11 | `0x848B519dF533Db837103a56209D08cE35D2548D4` | 999999998670386 |
+| 12 | `0x8F10B468b06c6FD214B65F87778827F7D113f996` | 1 |
+| 13 | `0x9008D19f58AAbD9eD0D60971565AA8510560ab41` | 49980526919842749243 |
+| 14 | `0xBb365c77487CDe86efd1E330F334DF9f03173a83` | 69 |
+| 15 | `0xD55B8f62f59160Ba1C7327284f35cb7B8b798B6F` | 496836523646 |
+| 16 | `0xF9f93c07993ed37B27C5d2DA7865c36DB707C271` | 8366040520762030686 |
+
+## Excluded addresses (balance goes to the treasury)
+
+| address | balance at N (wei) | reason |
+|---------|--------------------|--------|
+| `0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744` | 411849223197556649048007783 | Recipient of the full stolen amount from the incident wallet (confirmed by MB, LNCH-04) |
+| `0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478` | 0 | Mercado Bitcoin incident wallet (PROJECT.md) |
+
+Excluded total: 411849223197556649048007783 wei
+
+## Unredeemable addresses (balance goes to the treasury)
+
+| address | balance at N (wei) | reason |
+|---------|--------------------|--------|
+| `0x000000000000000000000000000000000000dEaD` | 2047791145105412303807 | Burn address: nobody can approve or claim |
+| `0x000000000004444c5dc75cB358380D2e3dE08A90` | 351307342815108856233421 | Contract that cannot approve and claim from its own address: its cap goes to the treasury |
+| `0xbB97e381F1d1e94ffa2A5844F6875e6146981009` | 1876786995027426946496139 | Legacy token contract self-balance: nobody can approve or claim |
+| `0xBeD07c0fe8F8Bb43514504560B7Ab1aeFF628A9D` | 1 | Contract that cannot approve and claim from its own address: its cap goes to the treasury |
+| `0xcF83Ee741DfCF03935427d884F64Edd13203C75D` | 313246373548240 | Contract that cannot approve and claim from its own address: its cap goes to the treasury |
+
+Unredeemable total: 2230142129300887588581608 wei
+
+## Supply proof
+
+- MIGRATION_SUPPLY: 12000000000000000000000000000
+- totalSupply(N): 11751286309000000000000000000
+- Burned (MIGRATION_SUPPLY - totalSupply(N)): 248713691000000000000000000
+- treeTotal (sum of leaf caps): 11337206943673142463363410609
+- Treasury (MIGRATION_SUPPLY - treeTotal): 662793056326857536636589391
+- RESERVE_SUPPLY (minted to the ReserveVault at deploy, outside the tree): 1200000000000000000000000000
+- MAX_SUPPLY (cap): 13200000000000000000000000000
+
+```
+12000000000000000000000000000 = 11337206943673142463363410609 (treeTotal) + 662793056326857536636589391 (treasury)
+12000000000000000000000000000 (MIGRATION_SUPPLY) + 1200000000000000000000000000 (RESERVE_SUPPLY) = 13200000000000000000000000000 (MAX_SUPPLY)
+662793056326857536636589391 (treasury) = 248713691000000000000000000 (burned) + 411849223197556649048007783 (excluded) + 2230142129300887588581608 (unredeemable)
+```

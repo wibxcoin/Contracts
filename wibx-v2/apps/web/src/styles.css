@@ -1,0 +1,1593 @@
+/* The single stylesheet (C-04), with the Wibx design system of wibx.io: neon green
+   accent as a fill only, Red Hat Display (self-hosted: the CSP allows no external font), pill buttons, light and dark
+   themes on <html data-theme> (theme.ts). Full-width bars, a 1180px container, one 860px column of content. The three
+   places never look alike: training is dashed blue, the lookup grey, the real migration green. Motion only on hover, off
+   with prefers-reduced-motion. */
+
+@font-face {
+  font-family: "Red Hat Display";
+  font-display: swap;
+  font-weight: 400;
+  src: url("./assets/red-hat-display-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Red Hat Display";
+  font-display: swap;
+  font-weight: 700;
+  src: url("./assets/red-hat-display-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Red Hat Display";
+  font-display: swap;
+  font-weight: 800;
+  src: url("./assets/red-hat-display-latin-800-normal.woff2") format("woff2");
+}
+
+:root {
+  --accent: #00ff70;
+  --accent-hover: #3dff93;
+  --accent-soft: rgba(0, 255, 112, 0.14);
+  --on-accent: #04140b;
+  --tick: #00994a;
+  --r-sm: 0.5rem;
+  --r-md: 1rem;
+  --r-lg: 1.35rem;
+  --r-pill: 999px;
+  --gap-section: 3.25rem;
+  --container: 1180px;
+  --page-pad: 1rem;
+  --edge: max(var(--page-pad), calc((100% - var(--container)) / 2));
+  --font-sans: "Red Hat Display", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --accent-text: #007a35;
+  --ink: #141414;
+  --ink-strong: #0a0a0a;
+  --ink-soft: #454545;
+  --muted: #595959;
+  --line: rgba(20, 20, 20, 0.14);
+  --line-strong: rgba(20, 20, 20, 0.28);
+  --control: rgba(20, 20, 20, 0.55);
+  --bg: #f4f1e9;
+  --bg-top: #fbfaf6;
+  --bg-radial: rgba(20, 20, 20, 0.06);
+  --surface: #ffffff;
+  --card: rgba(255, 255, 255, 0.95);
+  --soft: rgba(20, 20, 20, 0.03);
+  --soft-strong: rgba(20, 20, 20, 0.06);
+  --danger: #b3261e;
+  --danger-soft: rgba(179, 38, 30, 0.08);
+  --success: #0b6b35;
+  --success-soft: rgba(15, 123, 63, 0.09);
+  --warning: #7a4a00;
+  --warning-soft: rgba(138, 83, 0, 0.09);
+  --info: #1d4ed8;
+  --info-soft: rgba(29, 78, 216, 0.07);
+  --on-tone: #ffffff;
+  --info-band: #e5eaf5;
+  --lookup-band: #e2e0d9;
+  --shadow: 0 16px 28px rgba(0, 0, 0, 0.08);
+  --cta-shadow: 0 18px 34px rgba(0, 160, 70, 0.18);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tick: #00c95a;
+  --accent-text: #00ff70;
+  --ink: #c4c6c9;
+  --ink-strong: #f1f3f5;
+  --ink-soft: #a3aab3;
+  --muted: #97a1af;
+  --line: rgba(255, 255, 255, 0.088);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --control: rgba(255, 255, 255, 0.5);
+  --bg: #000000;
+  --bg-top: #0e1219;
+  --bg-radial: rgba(255, 255, 255, 0.064);
+  --surface: #12161d;
+  --card: rgba(28, 33, 42, 0.95);
+  --soft: rgba(255, 255, 255, 0.032);
+  --soft-strong: rgba(255, 255, 255, 0.064);
+  --danger: #f58a8e;
+  --danger-soft: rgba(240, 106, 111, 0.14);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --info: #8ab8ff;
+  --info-soft: rgba(138, 184, 255, 0.12);
+  --on-tone: #04140b;
+  --info-band: #101a2c;
+  --lookup-band: #20242c;
+  --shadow: 0 16px 32px rgba(0, 0, 0, 0.42);
+  --cta-shadow: 0 20px 46px rgba(0, 204, 90, 0.16);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top left, var(--bg-radial), transparent 28%), linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 100%);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ol,
+ul,
+figure {
+  margin: 0;
+}
+
+h1,
+h2 {
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+h1:focus {
+  outline: none;
+}
+
+strong,
+b {
+  color: var(--ink-strong);
+}
+
+.eyebrow {
+  color: var(--accent-text);
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.lead {
+  max-width: 62ch;
+  color: var(--ink-soft);
+  font-size: 1.15rem;
+}
+
+label,
+.hint,
+.note,
+.field-error,
+.address-label,
+dt {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.address-label,
+dt {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.hint,
+.note {
+  color: var(--muted);
+}
+
+/* Full addresses and exact amounts (no spaces) appear inside running text; a word that does not fit breaks instead
+   of pushing the page sideways at 320px. Words that fit are never split. */
+p,
+li,
+dd,
+dt,
+strong,
+label {
+  overflow-wrap: anywhere;
+}
+
+dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.amount-display {
+  color: var(--ink-strong);
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.unit {
+  font-weight: 700;
+}
+
+/* An idle live region: absolutely positioned children are not flex items, so it adds no gap, yet it stays rendered and
+   in the accessibility tree for the next announcement. */
+[aria-live]:empty {
+  position: absolute;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+}
+
+/* Full-bleed bars: their content lines up with the container at every width. */
+.fork-banner,
+.site-id,
+.site-header,
+.site-footer {
+  padding-inline: var(--edge);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  margin: 0 auto;
+  padding: 1.5rem var(--edge) 4rem;
+}
+
+.fork-banner {
+  padding-block: 0.45rem;
+  background: #7a1d1d;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.site-id {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding-block: 0.55rem;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.site-id .icon,
+.site-id .site-suffix {
+  color: var(--accent-text);
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-block: 1rem;
+}
+
+/* The wordmark per theme; the text stays for screen readers. */
+.logo {
+  width: 123px;
+  height: 36px;
+  overflow: hidden;
+  background: url("./assets/wibx-logo-light.svg") left center / contain no-repeat;
+  text-indent: 200%;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .logo {
+  background-image: url("./assets/wibx-logo-dark.svg");
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.lang-toggle {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+}
+
+.lang-toggle button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lang-toggle button[aria-pressed="true"] {
+  background: var(--soft-strong);
+  color: var(--ink-strong);
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0.7rem 1.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--accent-text);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--cta-shadow);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn:disabled {
+  background: var(--soft-strong);
+  border-color: var(--line-strong);
+  box-shadow: none;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.btn-send {
+  min-height: 56px;
+  font-size: 1.05rem;
+}
+
+.site-header .btn {
+  min-height: 44px;
+  padding-block: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.btn.btn-copy {
+  min-height: 44px;
+  padding-block: 0.3rem;
+  font-size: 0.84rem;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+.link.mono {
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.actions.spread {
+  justify-content: space-between;
+}
+
+/* Layout: one column of content. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  width: min(100%, 860px);
+  margin: 0 auto;
+}
+
+.screen > * {
+  min-width: 0;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2rem;
+  min-width: 0;
+}
+
+.is-start {
+  align-self: flex-start;
+}
+
+.screen-head,
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.screen-head > *,
+.stack > * {
+  max-width: 100%;
+}
+
+.screen-head > .alert {
+  width: 100%;
+}
+
+.eyebrow.is-training {
+  color: var(--info);
+}
+
+/* The band that says where the person is, as wide as the window. */
+.mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  padding: 0.7rem 0;
+  background: var(--band);
+  box-shadow: 0 0 0 100vmax var(--band);
+  clip-path: inset(0 -100vmax);
+}
+
+.mode > p {
+  flex: 1 1 300px;
+}
+
+.mode-training {
+  --band: var(--info-band);
+  color: var(--ink-strong);
+  border-block: 2px dashed var(--info);
+}
+
+.mode-training .link {
+  color: var(--info);
+}
+
+.mode-lookup {
+  --band: var(--lookup-band);
+  color: var(--ink-strong);
+}
+
+.mode-lookup .link {
+  color: var(--ink-strong);
+}
+
+.mode-real,
+.mode-real strong {
+  --band: var(--accent);
+  color: var(--on-accent);
+}
+
+.mode ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.mode [aria-current] {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+/* The three doors. */
+.door {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--soft);
+}
+
+.door-training,
+.training {
+  border: 2px dashed var(--info);
+  border-radius: var(--r-lg);
+}
+
+.door-training {
+  background: var(--info-soft);
+}
+
+.door-real {
+  border: 2px solid var(--success);
+  background: var(--card);
+}
+
+.training {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.8rem);
+}
+
+.btn-training {
+  background: var(--info);
+  border-color: var(--info);
+  color: var(--on-tone);
+}
+
+.btn-neutral {
+  background: var(--ink-strong);
+  border-color: var(--ink-strong);
+  color: var(--surface);
+}
+
+.connected-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tick);
+}
+
+.folds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.root-warning {
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--danger);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.card,
+.official,
+.never,
+.callout,
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.card,
+.official,
+.never,
+.preview {
+  padding: clamp(1.1rem, 2.5vw, 2rem);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+}
+
+.card > .btn,
+.card > .link,
+.card > .safe,
+.fold > div > p > .link {
+  align-self: flex-start;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.1rem 1.25rem;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.network-guard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.network-guard > .alert {
+  width: 100%;
+}
+
+/* Safety badges: what the step does to the wallet. */
+.safe {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid currentColor;
+  border-radius: var(--r-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.safe-read {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.safe-sign {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.safe-final {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.safe-plain {
+  background: var(--soft);
+  color: var(--ink-soft);
+}
+
+.safe-stop {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Callouts */
+.callout {
+  --tone: var(--info);
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1rem 1.15rem;
+  background: var(--info-soft);
+  border: 1px solid var(--tone);
+  border-radius: var(--r-md);
+}
+
+.callout-ok {
+  --tone: var(--success);
+  background: var(--success-soft);
+}
+
+.callout-warn {
+  --tone: var(--warning);
+  background: var(--warning-soft);
+}
+
+.callout-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--on-tone);
+}
+
+.callout > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.callout h2,
+.callout-title {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.callout p {
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.bookmark {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.bookmark > div {
+  flex: 1 1 260px;
+}
+
+/* One answer per row: where the WBX is, which wallet. */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.options.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+/* The three doors: one column on a phone, three side by side from 720px, buttons lined up at the bottom. */
+.options.is-doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.is-doors .door h2 {
+  font-size: 1.3rem;
+}
+
+.is-doors .door > .btn {
+  margin-top: auto;
+}
+
+@media (min-width: 720px) {
+  .options.is-doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.option,
+.check {
+  width: 100%;
+  border: 1px solid var(--control);
+  border-radius: var(--r-md);
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 76px;
+  padding: 1.1rem 1.4rem;
+}
+
+.option > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.option strong {
+  font-size: 1.15rem;
+}
+
+.option img {
+  flex: none;
+  border-radius: 22%;
+}
+
+.option[aria-pressed="true"] {
+  border-color: var(--ink-strong);
+  box-shadow: 0 0 0 1px var(--ink-strong);
+}
+
+.check:has(:checked) {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+/* Checkboxes and radios in cards. */
+.check {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+}
+
+.check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.check strong {
+  font-size: 1rem;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0.1rem 0 0;
+  accent-color: var(--tick);
+}
+
+/* Training and the screens to compare */
+.two-up {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab[aria-pressed="true"] {
+  border-color: var(--tick);
+  background: var(--accent-soft);
+  color: var(--ink-strong);
+}
+
+.shots {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: #ffffff;
+}
+
+/* Every screen of the device, in order. */
+.device-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 1.2rem;
+}
+
+/* Small device screens (128x64, 240x240) are shown enlarged, with crisp pixels. */
+.shot.is-device img {
+  width: min(100%, 320px);
+  border-radius: var(--r-sm);
+  image-rendering: pixelated;
+}
+
+.device-shots .shot.is-device img {
+  width: min(100%, 256px);
+  margin: 0;
+}
+
+.device-shots.is-touch .shot.is-device img {
+  width: min(100%, 220px);
+  image-rendering: auto;
+}
+
+.shot figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.training-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.training-text:empty {
+  display: none;
+}
+
+/* MetaMask windows are tall: from 720px the text sits to their right. Phones keep text under the image. */
+@media (min-width: 720px) {
+  .training.is-side {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .training.is-side .shot img {
+    margin: 0;
+  }
+}
+
+/* Forms */
+form,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.field {
+  gap: 0.5rem;
+}
+
+.field label {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+
+input[type="text"] {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 1.05rem;
+}
+
+.amount-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.amount-row input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Data lists */
+.kv > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 1.5rem;
+  padding-block: 0.4rem;
+}
+
+.kv dd {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+
+.fold > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding-top: 1.1rem;
+}
+
+.addresses {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+}
+
+.addresses > dd {
+  font-weight: 400;
+  text-align: left;
+}
+
+.addresses dt:not(:first-child) {
+  margin-top: 0.8rem;
+}
+
+.value-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.value-copy > .mono {
+  flex: 1 1 20ch;
+  min-width: 0;
+}
+
+.copy-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Alerts: neutral, the chip says what happened to the WBX. Red is only for the security block. */
+.alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 1.1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  color: var(--ink-strong);
+}
+
+.alert-title {
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.alert.is-full {
+  gap: 1.1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.alert.is-full .alert-title {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 1.04;
+}
+
+.alert.is-stop .alert-title {
+  color: var(--danger);
+}
+
+.alert .more summary {
+  text-decoration: underline;
+}
+
+/* Status badges: always glyph + label. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--r-pill);
+  background: var(--soft-strong);
+  color: var(--ink-strong);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.badge-pending {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.badge-confirmed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.badge-failed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badge-replaced {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* Screen 2: the comparison with the wallet and the irreversible block. */
+.preview dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--soft);
+}
+
+.preview-row:has(:checked) {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.will-check label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: var(--ink-strong);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.will-check input {
+  margin: 0;
+}
+
+.balances {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.balances .icon {
+  color: var(--accent-text);
+}
+
+.balances .amount-display {
+  font-size: clamp(1.15rem, 2.4vw, 1.7rem);
+}
+
+.balance-new {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.final {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
+  border: 2px solid var(--warning);
+  border-radius: var(--r-lg);
+  background: var(--warning-soft);
+}
+
+.final .check {
+  background: var(--surface);
+}
+
+.summary {
+  color: var(--ink-strong);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+/* Screen 3 */
+.tracking ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.tracking ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.tracking ul > li > p,
+.tracking ul > li > .alert {
+  flex-basis: 100%;
+}
+
+.success-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 10px var(--accent-soft);
+  color: var(--on-accent);
+}
+
+/* Lists */
+.never ul,
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.never {
+  border-color: var(--danger);
+}
+
+.never ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0.7rem;
+  padding: 0;
+  list-style: none;
+}
+
+.never li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: var(--ink-strong);
+  line-height: 1.45;
+}
+
+.never li .icon {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--on-tone);
+}
+
+.never-close {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+/* Native <details>, keyboard operable: accordions, the glossary and the alerts' "O que isso quer dizer?". */
+.accordion,
+.glossary {
+  padding: 0 1.1rem;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--ink-strong);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: "▸";
+  margin-right: 0.6rem;
+}
+
+details[open] > summary::before {
+  content: "▾";
+}
+
+.stack > .accordion {
+  align-self: stretch;
+}
+
+.accordion > div,
+.glossary > dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 0.4rem 0 1.1rem;
+}
+
+.accordion p {
+  font-size: 0.95rem;
+}
+
+.accordion .is-warning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.glossary dt {
+  color: var(--ink-strong);
+  font-size: 1rem;
+}
+
+.glossary dd {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.term-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem 0.8rem;
+}
+
+.term-row > p {
+  flex: 1 1 240px;
+}
+
+/* What can be clicked reacts to the mouse: answers, checkboxes, tabs and folding cards. Static
+   cards never do. The summary of a folding card fills the card, so the area that lights up is the area that clicks. */
+.accordion > summary,
+.glossary > summary {
+  margin-inline: -1.1rem;
+  padding-inline: 1.1rem;
+  border-radius: var(--r-md);
+}
+
+.fold > summary {
+  --pad: clamp(1.1rem, 2.5vw, 2rem);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;
+  padding: var(--pad) var(--pad) 0.6rem;
+  border-radius: var(--r-lg);
+}
+
+.fold:last-child:not([open]) > summary {
+  margin-bottom: calc(-1 * var(--pad));
+  padding-bottom: var(--pad);
+}
+
+.option,
+.check,
+.tab,
+.accordion,
+.glossary,
+.theme-toggle,
+.lang-toggle button,
+summary,
+:has(> .fold) {
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, color 0.2s;
+}
+
+@media (hover: hover) {
+  .option:hover,
+  .check:hover,
+  .tab:hover,
+  .accordion:has(> summary:hover),
+  .glossary:has(> summary:hover),
+  :has(> .fold > summary:hover) {
+    border-color: var(--accent-text);
+    box-shadow: 0 0 0 1px var(--accent-text), var(--shadow);
+  }
+
+  .option:hover,
+  .check:hover,
+  .tab:hover,
+  .accordion > summary:hover,
+  .glossary > summary:hover,
+  .fold > summary:hover {
+    background: var(--accent-soft);
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--accent-text);
+  }
+
+  .lang-toggle button:hover,
+  .theme-toggle:hover {
+    background: var(--accent-soft);
+    color: var(--ink-strong);
+  }
+
+  summary:hover::before {
+    color: var(--accent-text);
+  }
+
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Footer */
+.site-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-block: 2rem 3rem;
+  border-top: 1px solid var(--line);
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.footer-never {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+
+.disclaimer {
+  max-width: 110ch;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (min-width: 720px) {
+  :root {
+    --page-pad: 1.5rem;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gap-section: 2.5rem;
+  }
+
+  .site-id {
+    justify-content: flex-start;
+    font-size: 0.78rem;
+  }
+
+  .lead {
+    font-size: 1.05rem;
+  }
+
+  .card > .btn,
+  .actions > .btn,
+  .send > .btn,
+  .stack > .btn,
+  .door > .btn,
+  .page > .btn {
+    width: 100%;
+  }
+
+  .balances {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .balances > .icon {
+    margin: 0 auto;
+    transform: rotate(90deg);
+  }
+}
+
+/* Under 480px Help and the wallet button get their own row under the logo and the toggles. */
+@media (max-width: 479px) {
+  .header-actions {
+    display: contents;
+  }
+
+  .lang-toggle {
+    margin-left: auto;
+  }
+
+  .site-header .btn {
+    flex: 1 1 auto;
+  }
+
+  .site-header .logo {
+    width: 96px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

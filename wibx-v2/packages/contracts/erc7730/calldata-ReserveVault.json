@@ -1,0 +1,97 @@
+{
+  "$schema": "../../specs/erc7730-v2.schema.json",
+  "context": {
+    "$id": "WiBX Reserve Vault",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 31337,
+          "address": "0xC8cd5832f11e54b4aBB6eb980F9E38dDFE5b570c"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "WiBX",
+    "contractName": "ReserveVault",
+    "info": {
+      "url": "https://wibx.io"
+    }
+  },
+  "display": {
+    "formats": {
+      "withdraw(uint256 amount, address expectedBeneficiary)": {
+        "intent": "Withdraw WBX from vault",
+        "interpolatedIntent": "Withdraw {amount} to {expectedBeneficiary}",
+        "fields": [
+          {
+            "path": "amount",
+            "label": "Amount",
+            "format": "unit",
+            "params": {
+              "base": "WBX",
+              "decimals": 18
+            }
+          },
+          {
+            "path": "expectedBeneficiary",
+            "label": "Beneficiary",
+            "format": "addressName",
+            "params": {
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local"
+              ]
+            }
+          }
+        ]
+      },
+      "setBeneficiary(address newBeneficiary)": {
+        "intent": "Change vault beneficiary",
+        "interpolatedIntent": "Set vault beneficiary to {newBeneficiary}",
+        "fields": [
+          {
+            "path": "newBeneficiary",
+            "label": "New beneficiary",
+            "format": "addressName",
+            "params": {
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local"
+              ]
+            }
+          }
+        ]
+      },
+      "lockBeneficiary(address expectedBeneficiary)": {
+        "intent": "Lock vault beneficiary",
+        "interpolatedIntent": "Lock vault beneficiary to {expectedBeneficiary}",
+        "fields": [
+          {
+            "path": "expectedBeneficiary",
+            "label": "Beneficiary",
+            "format": "addressName",
+            "params": {
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
