@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "targetDefaults": {
+    "build": { "dependsOn": ["^build"], "cache": true },
+    "test": { "dependsOn": ["^build"], "cache": true, "outputs": ["{projectRoot}/coverage"] },
+    "lint": { "cache": true },
+    "coverage": { "dependsOn": ["^build"], "cache": true }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "block": {
+    "hash": "0x1b78f3f7c31cd5816085c215191aa0ec48c699c065ad3da1afafa0506e911a34",
+    "number": "26438039"
+  },
+  "hops": [
+    {
+      "blockNumber": "26339668",
+      "depth": 1,
+      "from": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
+      "logIndex": 370,
+      "stop": "visited",
+      "to": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
+      "txHash": "0x2f939e52b265574f7dcfad04b585fa2ef3fa06e620ad35aae6ab11b68fb142bd",
+      "value": "411849223197556649048007783"
+    }
+  ],
+  "maxDepth": 5,
+  "reached": [],
+  "roots": [
+    {
+      "address": "0x2Ce194dC94e07D93E2658fd12BdE6f99D552F744",
+      "balance": "411849223197556649048007783",
+      "inflow": "411849223197556649048007783",
+      "outflow": "0"
+    },
+    {
+      "address": "0xe485e7A70b1131216Cb47CA4555c4Bbb2C742478",
+      "balance": "0",
+      "inflow": "411849223197556649048007783",
+      "outflow": "411849223197556649048007783"
+    }
+  ]
+}

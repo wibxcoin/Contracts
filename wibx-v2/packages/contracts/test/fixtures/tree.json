@@ -1,0 +1,38 @@
+{
+  "leaves": [
+    {
+      "account": "0x1D96F2f6BeF1202E4Ce1Ff6Dad0c2CB002861d3e",
+      "cap": "1",
+      "proof": [
+        "0xae673601c9de2e7d5e987cd4556ada0180098714f8a70d40b5826dbe90541a03",
+        "0xd494a27d19fdeef698abeba7bd6344654cd9752d29511993fceba05fa43ed2cf"
+      ]
+    },
+    {
+      "account": "0x328809Bc894f92807417D2dAD6b7C998c1aFdac6",
+      "cap": "1000000000000000000000",
+      "proof": [
+        "0xa8d79d810da47072d70a0351f97e21e6716893be1e0ec70dbef7994eddf98127",
+        "0x1eea3963c8ffbe76c109d85cf252a3eb4b782dd1dc3a4c9d73ecade9c4fbb6c1"
+      ]
+    },
+    {
+      "account": "0x8CE13C17B9C9caE9193538DC2a64ca7be07E2C00",
+      "cap": "5125489957554348246791014000",
+      "proof": [
+        "0x2775f652e572f61a75c2edd088fa59feb2457a1fe4c967ab9069ce7fda166244",
+        "0x1eea3963c8ffbe76c109d85cf252a3eb4b782dd1dc3a4c9d73ecade9c4fbb6c1"
+      ]
+    },
+    {
+      "account": "0xA4d4c1f8a763Ef6a0140D04291eCEef913Ffc272",
+      "cap": "250000000000000000000000",
+      "proof": [
+        "0xf99782cec890699d4947528f9884acaca174602bb028a66d0870534acf241c52",
+        "0xd494a27d19fdeef698abeba7bd6344654cd9752d29511993fceba05fa43ed2cf"
+      ]
+    }
+  ],
+  "root": "0x1142b939219ec6477505771c4de21e2d2d97fe4fcf9b078e33aee47464809a80",
+  "treeTotal": "5125740957554348246791014001"
+}

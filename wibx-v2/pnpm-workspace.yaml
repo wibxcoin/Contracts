@@ -1,0 +1,27 @@
+packages:
+  - packages/*
+  - apps/*
+
+allowBuilds:
+  nx: true
+  '@reown/appkit': false
+
+# Supply-chain hardening (pnpm audit at zero, no axios in the tree).
+# - @coinbase/cdp-sdk: only the server-side payment helpers of @base-org/account
+#   use it, and the dApp never reaches them. Dropping it removes axios,
+#   axios-retry and x402 from the tree.
+# - zod/uuid: floor at the patched releases (GHSA-mrhx-c7xc-m3w5, GHSA-w5hq-g745-h8pq).
+# - ws 8.x: floor at 8.23.0 (GHSA-37g9-w4hg-h9qr); viem pulls 8.21.0. ws 7.5.14 is already patched.
+# - minimatch 11.0.x: floor at 11.0.10 (GHSA-3924-r96c-gp9w); nx pulls 11.0.8.
+overrides:
+  '@coinbase/cdp-sdk': '-'
+  zod: 4.6.7
+  uuid: ^11.1.1
+  'ws@>=8.0.0 <8.23.0': ^8.23.0
+  'minimatch@>=11.0.6 <11.0.10': ^11.0.10
+
+# Single-document lockfile: otherwise pnpm 12 writes a boot document
+# (packageManagerDependencies) that supply-chain scanners such as coldclone cannot
+# parse and refuse. The pnpm version stays pinned by "packageManager"
+# (corepack locally, pnpm/action-setup in CI).
+pmOnFail: ignore
