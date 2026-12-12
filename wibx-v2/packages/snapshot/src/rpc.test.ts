@@ -68,6 +68,18 @@ describe('getLogsChunked', () => {
     expect(`${got.length}:${got.join()}`).toBe(`101:${Array.from({ length: 101 }, (_, i) => i).join()}`);
   });
 
+  it('carries the learned window forward, so a fixed range cap costs one refusal per 8 windows', async () => {
+    const fetch = vi.fn(async (f: bigint, t: bigint) => {
+      if (t - f + 1n > 10n) throw new Error('range too large');
+      return [`${f}-${t}`];
+    });
+    const got = await getLogsChunked(fetch, 0n, 999n);
+    expect(got.join()).toBe(Array.from({ length: 125 }, (_, i) => `${i * 8}-${i * 8 + 7}`).join());
+    const refused = fetch.mock.calls.length - got.length;
+    // 7 to learn the window, then one per 8 successes. A descent from the whole range would refuse ~1 per success.
+    expect(refused <= 7 + Math.ceil(got.length / 8)).toBe(true);
+  });
+
   it('rethrows the original error at a single block after a bounded number of calls', async () => {
     const boom = new Error('always');
     const fetch = vi.fn(async () => {

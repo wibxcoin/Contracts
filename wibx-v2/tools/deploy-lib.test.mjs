@@ -209,3 +209,47 @@ test('deploy.sh refuses a new broadcast when deployments/1.json exists', () => {
   assert.match(r.stderr, /never broadcast twice/);
   assert.equal(r.forgeCalled, false);
 });
+
+// A full first run up to forge, whose stub records its arguments and fails.
+function forgeArgs(env) {
+  const root = mkdtempSync(join(tmpdir(), 'signer-'));
+  const dir = join(root, 'contracts');
+  for (const d of ['contracts/script/config', 'contracts/bin', 'snapshot/out/7']) mkdirSync(join(root, d), { recursive: true });
+  for (const f of ['deploy.sh', 'deploy-lib.sh']) copyFileSync(join(contracts, 'script', f), join(dir, 'script', f));
+  writeFileSync(join(dir, 'script/config/1.json'), JSON.stringify({ snapshotBlock: '7', safe: SAFE, vaultSafe: VSAFE }));
+  writeFileSync(join(root, 'snapshot/out/7/meta.json'), JSON.stringify({ excluded: [BEN], unredeemable: [OLD] }));
+  const stubs = {
+    cast: 'case "$1" in chain-id) echo 1 ;; client) echo Geth/v1.0 ;; call) echo 2 ;; *) exit 1 ;; esac',
+    curl: 'exit 1', git: 'exit 0', forge: 'printf "%s\\n" "$@" > "$FORGE_MARK"; exit 1',
+  };
+  for (const [n, body] of Object.entries(stubs)) writeFileSync(join(dir, 'bin', n), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  const mark = join(dir, 'args');
+  const { DEPLOYER_ACCOUNT, DEPLOYER_HD_PATH, RESUME, VERIFY_ONLY, ...clean } = process.env;
+  const r = spawnSync('bash', [join(dir, 'script/deploy.sh')], {
+    cwd: dir, encoding: 'utf8', input: 'DEPLOY\n',
+    env: {
+      ...clean, DEPLOYER: DEP, ETHERSCAN_API_KEY: 'fake', MAINNET_RPC_URL: 'https://rpc.example.invalid/key',
+      FORGE_MARK: mark, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...env,
+    },
+  });
+  return { ...r, args: existsSync(mark) ? readFileSync(mark, 'utf8').trim().split('\n') : null };
+}
+const HEAD = ['script', 'script/Deploy.s.sol', '--rpc-url', 'mainnet'];
+const TAIL = ['--sender', DEP, '--broadcast', '--slow', '--verify', '--verifier', 'etherscan'];
+for (const [name, env, signer] of [
+  ['the Ledger by default', {}, ['--ledger']],
+  ['the Ledger path', { DEPLOYER_HD_PATH: "m/44'/60'/1'/0/0" }, ['--ledger', '--mnemonic-derivation-paths', "m/44'/60'/1'/0/0"]],
+  ['the DEPLOYER_ACCOUNT keystore, never the Ledger', { DEPLOYER_ACCOUNT: 'wibx-deployer' }, ['--account', 'wibx-deployer']],
+]) {
+  test(`deploy.sh signs with ${name}`, () => {
+    const r = forgeArgs(env);
+    assert.deepEqual(r.args, [...HEAD, ...signer, ...TAIL], r.stderr);
+  });
+}
+
+test('deploy.sh refuses DEPLOYER_ACCOUNT together with DEPLOYER_HD_PATH, before forge', () => {
+  const r = forgeArgs({ DEPLOYER_ACCOUNT: 'wibx-deployer', DEPLOYER_HD_PATH: "m/44'/60'/1'/0/0" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not both/);
+  assert.equal(r.args, null);
+});

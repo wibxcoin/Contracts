@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # DEP-04 mainnet deploy of ReserveVault, WBX and Migrator (pnpm --filter @wibx/contracts deploy:mainnet). Phase 8 runs it; never Nx.
-# Signer: the Ledger only (--ledger --sender). This file reads no signing key from the environment or disk.
+# Signer: the Ledger (--ledger --sender), or the encrypted Foundry keystore named by DEPLOYER_ACCOUNT (forge asks for
+# its password). This file reads no signing key, seed or password from the environment or disk.
 #
-# Normal run: one Ledger-signed broadcast of script/Deploy.s.sol, which writes a draft (deployments/drafts/),
+# Normal run: one signed broadcast of script/Deploy.s.sol, which writes a draft (deployments/drafts/),
 # then finalize_deployment makes deployments/1.json from that draft and the receipts, then Sourcify + Etherscan V2
 # verification, each confirmed independently on the explorer. Any failure exits non-zero. A previous mainnet
 # broadcast or an existing deployments/1.json is never broadcast again.
@@ -10,18 +11,25 @@
 # RESUME=1: finish a partial broadcast (forge --resume, same signer/flags), then finalize and verify; the draft
 # must match the recorded broadcast, checked before the Ledger.
 #
-# Env: DEPLOYER (Ledger address), ETHERSCAN_API_KEY, MAINNET_RPC_URL, optional DEPLOYER_HD_PATH (Ledger path).
+# Env: DEPLOYER (deployer address), ETHERSCAN_API_KEY, MAINNET_RPC_URL, optional DEPLOYER_HD_PATH (Ledger path) or
+# DEPLOYER_ACCOUNT (keystore name in ~/.foundry/keystores), never both.
 # forge's own errors can print the resolved RPC endpoint: do not share this terminal or its log (Phase 8 runbook).
 # The URL never reaches argv (visible to every local user through ps): cast reads ETH_RPC_URL and forge the
 # foundry.toml alias `mainnet`, which resolves ${MAINNET_RPC_URL}.
 set -euo pipefail
-: "${DEPLOYER:?set DEPLOYER to the Ledger deployer address}" \
+: "${DEPLOYER:?set DEPLOYER to the deployer address}" \
   "${ETHERSCAN_API_KEY:?set ETHERSCAN_API_KEY (Etherscan V2)}" \
   "${MAINNET_RPC_URL:?set MAINNET_RPC_URL (mainnet RPC)}"
 cd "$(dirname "$0")/.."
 
 fail() { echo "deploy: $*" >&2; exit 1; }
 for t in forge cast jq curl; do command -v "$t" >/dev/null 2>&1 || fail "$t not found"; done
+if [ -n "${DEPLOYER_ACCOUNT:-}" ]; then
+  [ -z "${DEPLOYER_HD_PATH:-}" ] || fail "set DEPLOYER_ACCOUNT (keystore) or DEPLOYER_HD_PATH (Ledger), not both"
+  SIGNER=(--account "$DEPLOYER_ACCOUNT") SIGNER_NAME="keystore $DEPLOYER_ACCOUNT"
+else
+  SIGNER=(--ledger ${DEPLOYER_HD_PATH:+--mnemonic-derivation-paths "$DEPLOYER_HD_PATH"}) SIGNER_NAME="Ledger"
+fi
 # shellcheck source=deploy-lib.sh
 source script/deploy-lib.sh
 [ "$(ETH_RPC_URL="$MAINNET_RPC_URL" cast chain-id 2>/dev/null)" = 1 ] || fail "MAINNET_RPC_URL does not answer chain id 1"
@@ -76,11 +84,10 @@ if [ "${VERIFY_ONLY:-}" = 1 ]; then
 fi
 
 # Capture forge's status: a verification error after a successful broadcast must not skip finalization.
-# Extra args (--resume) go to the same Ledger command, so a resumed run signs exactly like the first.
+# Extra args (--resume) go to the same signer command, so a resumed run signs exactly like the first.
 forge_deploy() {
   FORGE_STATUS=0
-  forge script script/Deploy.s.sol --rpc-url mainnet --ledger --sender "$DEPLOYER" \
-    ${DEPLOYER_HD_PATH:+--mnemonic-derivation-paths "$DEPLOYER_HD_PATH"} \
+  forge script script/Deploy.s.sol --rpc-url mainnet "${SIGNER[@]}" --sender "$DEPLOYER" \
     --broadcast --slow --verify --verifier etherscan "$@" || FORGE_STATUS=$?
 }
 
@@ -108,7 +115,7 @@ confirm_inputs() {
   jq -er '.excluded[]' "../snapshot/out/$snap/meta.json" || fail "cannot read the excluded list of the snapshot meta"
   echo "out of the tree, not blocked (meta.json unredeemable):"
   jq -er '.unredeemable[]' "../snapshot/out/$snap/meta.json" || fail "cannot read the unredeemable list of the snapshot meta"
-  read -r -p "type DEPLOY to sign with the Ledger: " a || a=""
+  read -r -p "type DEPLOY to sign with the $SIGNER_NAME: " a || a=""
   [ "$a" = DEPLOY ] || fail "aborted by the operator"
 }
 

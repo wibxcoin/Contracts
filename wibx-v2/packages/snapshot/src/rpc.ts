@@ -18,19 +18,35 @@ const HASH = /^0x[0-9a-f]{64}$/;
 export const createRpc = (url: string): Rpc =>
   createPublicClient({ chain: mainnet, transport: http(url, { timeout: 60_000 }) }) as unknown as Rpc;
 
-// ponytail: halves on ANY error (429 included) and rethrows the provider error at a single block,
-// so no range is ever skipped. A persistent error costs one left-edge descent (~log2(span) calls),
-// not a sweep. A frontier-sized OR topic is unbounded; split the topic list if a provider caps it.
+// ponytail: halves the window on ANY error (429 included) and rethrows the provider error at a single
+// block, so no range is ever skipped. A persistent error costs one left-edge descent (~log2(span) calls),
+// not a sweep. The window carries over to the next range and doubles only after GROW_AFTER successes in
+// a row, so a provider with a fixed block-range cap pays one refusal per GROW_AFTER windows. That matters:
+// viem retries a 413 three times with backoff, so each refusal costs 4 calls and about a second.
+// A frontier-sized OR topic is unbounded; split the topic list if a provider caps it.
+const GROW_AFTER = 8;
 export async function getLogsChunked<T>(fetch: (from: bigint, to: bigint) => Promise<T[]>, from: bigint, to: bigint): Promise<T[]> {
-  // An inverted range would recurse on itself forever.
+  // An inverted range would loop forever.
   if (from > to) throw new Error(`invalid log range [${from}, ${to}]`);
-  try {
-    return await fetch(from, to);
-  } catch (e) {
-    if (from === to) throw e;
-    const mid = (from + to) / 2n;
-    return [...(await getLogsChunked(fetch, from, mid)), ...(await getLogsChunked(fetch, mid + 1n, to))];
+  const out: T[] = [];
+  let span = to - from + 1n;
+  let streak = 0;
+  for (let cur = from; cur <= to; ) {
+    const end = cur + span - 1n < to ? cur + span - 1n : to;
+    let got: T[];
+    try {
+      got = await fetch(cur, end);
+    } catch (e) {
+      if (cur === end) throw e;
+      span = (end - cur + 2n) / 2n;
+      streak = 0;
+      continue;
+    }
+    for (const x of got) out.push(x);
+    cur = end + 1n;
+    if (++streak === GROW_AFTER) [span, streak] = [span * 2n, 0];
   }
+  return out;
 }
 
 type RawLog = {

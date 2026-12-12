@@ -35,14 +35,17 @@ const thrown = (f: () => unknown): string => {
 const committed = (): { account: string; cap: string }[] =>
   (JSON.parse(readFileSync(new URL('../out/26438039/report.json', import.meta.url), 'utf8')) as { contracts: { account: string; cap: string }[] }).contracts;
 
+// Tree verdicts for contracts that were not leaves at the candidate block 26438039 (found by a later test snapshot).
+const AFTER_CANDIDATE: readonly string[] = ['0xb82CA0D5326DAF005ad8Bfe75e864f04B65c438b'];
+
 describe('contract-verdicts.json', () => {
-  it('VERDICTS has the 19 contracts, 3 unredeemable and 16 tree', () => {
+  it('VERDICTS has the 20 contracts, 3 unredeemable and 17 tree', () => {
     const n = (v: string) => VERDICTS.filter((x) => x.verdict === v).length;
-    expect(`${VERDICTS.length} unredeemable=${n('unredeemable')} tree=${n('tree')}`).toBe('19 unredeemable=3 tree=16');
+    expect(`${VERDICTS.length} unredeemable=${n('unredeemable')} tree=${n('tree')}`).toBe('20 unredeemable=3 tree=17');
   });
 
-  it("the committed report's contracts are exactly the tree verdicts", () => {
-    const tree = VERDICTS.filter((v) => v.verdict === 'tree').map((v) => v.address.toLowerCase());
+  it("the committed report's contracts are exactly the tree verdicts, less the ones that became leaves after it", () => {
+    const tree = VERDICTS.filter((v) => v.verdict === 'tree' && !AFTER_CANDIDATE.includes(v.address)).map((v) => v.address.toLowerCase());
     expect(flat(committed().map((c) => c.account.toLowerCase()))).toBe(flat(tree));
   });
 

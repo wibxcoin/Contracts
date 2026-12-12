@@ -84,6 +84,12 @@
     "verdict": "tree"
   },
   {
+    "address": "0xb82CA0D5326DAF005ad8Bfe75e864f04B65c438b",
+    "basis": "bytecode",
+    "evidence": "No verified source. Runtime bytecode of 23700 bytes, created at block 26407761 by 0xedfe2dc6191ea576664ac9d25f5a47cac8ebc15a; an MEV/arbitrage contract that receives WBX from the Uniswap v4 PoolManager and forwards it, keeping a dust balance of 1 wei (block 26613950). Not a leaf at the candidate block 26438039. Kept in the tree by owner decision: when in doubt a holder keeps the right to claim, and the amount is dust.",
+    "verdict": "tree"
+  },
+  {
     "address": "0xBb365c77487CDe86efd1E330F334DF9f03173a83",
     "basis": "bytecode",
     "evidence": "No verified source. Runtime bytecode of 5895 bytes with no selector dispatch table and many external calls, so a claim path cannot be ruled out. Kept in the tree: when in doubt a holder keeps the right to claim.",
