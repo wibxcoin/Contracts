@@ -1860,15 +1860,17 @@ contract DeployTest is DeployTestBase {
         h.run();
     }
 
-    // Mainnet placeholder: the committed 1.json (safe = 0x0) fails closed until Phase 8 fills it.
+    // The committed 1.json fails closed on a chain where its Safe has no code: the placeholder (safe = 0x0) before
+    // Step 7 of the runbook, and the real treasury Safe after it (this test runs without a mainnet fork).
 
     function test_mainnetPlaceholderAborts() public {
         vm.chainId(1);
         string memory d = _dir("mainnetPlaceholder");
         string memory out = string.concat(d, "out/1.json");
         if (vm.exists(out)) vm.removeFile(out);
+        address safe = vm.parseJsonAddress(vm.readFile("./script/config/1.json"), ".safe");
         DeployHarness h = new DeployHarness("./script/config/", "../snapshot/", string.concat(d, "out/"));
-        vm.expectRevert(abi.encodeWithSelector(Deploy.SafeWithoutCode.selector, address(0)));
+        vm.expectRevert(abi.encodeWithSelector(Deploy.SafeWithoutCode.selector, safe));
         h.run();
         assertFalse(vm.exists(out));
     }
