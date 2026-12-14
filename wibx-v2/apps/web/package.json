@@ -26,6 +26,7 @@
     "@openzeppelin/merkle-tree": "1.0.8",
     "@reown/appkit": "2.0.0",
     "@reown/appkit-adapter-wagmi": "2.0.0",
+    "@reown/appkit-scaffold-ui": "2.0.0",
     "@tanstack/react-query": "5.108.0",
     "@wagmi/connectors": "8.2.4",
     "react": "19.3.1",

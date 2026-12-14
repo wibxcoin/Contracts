@@ -14,6 +14,9 @@ const FONT = '"Red Hat Display", system-ui, -apple-system, "Segoe UI", Roboto, "
 const transports = { [chain.id]: http(BUILD.rpcUrl) };
 
 function appKit(projectId: string) {
+  // react-core injects only the basic scaffold (WalletConnect QR views), so its default Connect view renders empty.
+  // The base scaffold adds the connector list (injected/EIP-6963, WalletConnect); email/socials/swaps stay unloaded.
+  void import('@reown/appkit-scaffold-ui');
   const adapter = new WagmiAdapter({ projectId, networks: [chain], transports });
   const modal = createAppKit({
     adapters: [adapter],
