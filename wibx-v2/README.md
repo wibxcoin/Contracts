@@ -140,7 +140,7 @@ Single targets: `pnpm exec nx run PROJECT:TARGET`.
 
 ### Mainnet dApp (`build:mainnet`)
 
-The chain 1 build requires `VITE_REOWN_PROJECT_ID` and an `https:` `VITE_RPC_URL`. That URL goes whole into the public bundle, with its path and any API key in it: use a key restricted by origin (allowlist of the site domain) at the provider, never the CI archive RPC key.
+The chain 1 build requires an `https:` `VITE_RPC_URL`. `VITE_REOWN_PROJECT_ID` defaults to the project's Reown projectId (public: it ships in the bundle); set it to override. `pnpm --filter @wibx/web dev:mainnet` serves the chain 1 dApp locally, with `VITE_RPC_URL` defaulting to a public https RPC. The RPC URL goes whole into the public bundle, with its path and any API key in it: use a key restricted by origin (allowlist of the site domain) at the provider, never the CI archive RPC key.
 
 ## Gates
 
