@@ -676,7 +676,7 @@ AppKit modal smoke test on the published site (the dApp UI is in Portuguese; its
 
 **Exit check:**
 
-- The build exits with code 0. `build:mainnet` fails without `packages/contracts/deployments/1.json`, without `VITE_REOWN_PROJECT_ID` or without an https `VITE_RPC_URL`.
+- The build exits with code 0. `build:mainnet` fails without `packages/contracts/deployments/1.json` or without an https `VITE_RPC_URL`. Without `VITE_REOWN_PROJECT_ID` it falls back to the project's default projectId, so pass `$REOWN_PROJECT_ID` explicitly as above.
 - Step 13 has every signer's row with `CheckLive OK`.
 - Step 14 is signed off with the lock executed (`beneficiaryLocked()` printed `true`).
 - `curl -sI "$SITE_URL" | grep -i 'frame-ancestors'` shows the `content-security-policy:` line with `frame-ancestors 'none'`.
