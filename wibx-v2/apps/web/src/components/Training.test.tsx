@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { compareShots, REHEARSAL } from '../rehearsal.ts';
+import { compareShots, isLedger, REHEARSAL } from '../rehearsal.ts';
 import { WALLETS, type WalletId } from '../wallets.ts';
 import { Training } from './Training.tsx';
 
@@ -104,4 +104,11 @@ test('the training shows every wallet screen on disk, and only those; every wall
   const shown = WALLETS.flatMap(({ id }) => REHEARSAL[id].flatMap((m) => [...(m.screens ?? []).map(([f]) => `${f}.png`), ...(m.metamask ? [`${m.metamask}.png`] : [])]));
   expect([...new Set(shown)].sort()).toEqual(disk.sort());
   for (const { id } of WALLETS) for (const request of ['approve', 'claim'] as const) expect([id, request, compareShots(id, request).length > 0]).toEqual([id, request, id !== 'other']);
+});
+
+// Every Ledger model has blind-signing steps (BLIND), and every wallet with a `prepare` moment is one of them: a new
+// model without its steps fails here instead of losing the Gate card.
+test('blind-signing steps exist for exactly the Ledger models', () => {
+  expect(WALLETS.filter((w) => isLedger(w.id)).map((w) => w.id)).toEqual(WALLETS.filter((w) => w.brand === 'Ledger').map((w) => w.id));
+  for (const w of WALLETS) expect(REHEARSAL[w.id].some((m) => m.id === 'prepare')).toBe(isLedger(w.id));
 });

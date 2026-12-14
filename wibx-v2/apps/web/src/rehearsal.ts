@@ -27,6 +27,8 @@ const connect = (body: Key): Moment => ({ id: 'connect', body: [body], metamask:
 const see = (...body: Key[]): Moment => ({ id: 'see', body, metamask: 'metamask/adicionar-token' });
 
 export type LedgerId = 'ledger-nano' | 'ledger-flex';
+// The wallets whose blind-signing steps exist: the only narrowing to LedgerId (no casts at the call sites).
+export const isLedger = (w: WalletId): w is LedgerId => w in BLIND;
 export const BLIND: Record<LedgerId, readonly Screen[]> = {
   'ledger-nano': [
     ['ledger-nano/blind-1-open', 'Ethereum app is ready', 'cap.home'],

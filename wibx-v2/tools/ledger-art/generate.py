@@ -149,10 +149,11 @@ def screen_box():
 
 
 def palette(img):
-    """256-colour PNG flattened on white (the page shows it on a white card), dithered so the gradients do not band;
-    the screen goes back in as two palette entries set to the exact OLED colours."""
+    """256-colour PNG flattened on white (the page shows it on a white card). Median cut without dithering (Pillow only
+    dithers quantize() against a given palette); the drawing is supersampled, so its gradients hold up. The screen goes
+    back in as two palette entries set to the exact OLED colours."""
     flat = Image.alpha_composite(Image.new('RGBA', img.size, 'white'), img).convert('RGB')
-    q = flat.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    q = flat.quantize(256, method=Image.Quantize.MEDIANCUT)
     pal, idx = q.getpalette(), {}
     for c in OLED.values():
         i = min(range(len(pal) // 3), key=lambda i: sum((a - b) ** 2 for a, b in zip(pal[i * 3:i * 3 + 3], c)))

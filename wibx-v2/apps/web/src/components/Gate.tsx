@@ -4,7 +4,7 @@
 import { useConnection } from 'wagmi';
 import type { Alert } from '../errors.ts';
 import { useT } from '../i18n.ts';
-import type { LedgerId } from '../rehearsal.ts';
+import { isLedger } from '../rehearsal.ts';
 import { walletOf, type WalletId } from '../wallets.ts';
 import { ErrorAlert } from './ErrorAlert.tsx';
 import { ModeBand } from './Mode.tsx';
@@ -38,11 +38,11 @@ export function Gate({ wallet, alert, onBack, onConnect }: { wallet: WalletId; a
           {brand === 'Trezor' && <li>{tr('check.trezor')}</li>}
         </ul>
       </section>
-      {brand === 'Ledger' && (
+      {isLedger(wallet) && (
         <section className="stack">
           <h2>{tr('nano.blind')}</h2>
-          <p>{tr(`blind.${wallet as LedgerId}`)}</p>
-          <BlindSteps wallet={wallet as LedgerId} />
+          <p>{tr(`blind.${wallet}`)}</p>
+          <BlindSteps wallet={wallet} />
         </section>
       )}
       <NeverAsks />

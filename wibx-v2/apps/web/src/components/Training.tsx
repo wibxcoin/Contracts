@@ -2,7 +2,7 @@
 // values). Nothing here touches a wallet or the chain, and nothing here is green. App keeps the screen it was opened
 // from mounted underneath.
 import { useT } from '../i18n.ts';
-import { BLIND, MM_ALT, REHEARSAL, type LedgerId, type Screen } from '../rehearsal.ts';
+import { BLIND, MM_ALT, REHEARSAL, isLedger, type LedgerId, type Screen } from '../rehearsal.ts';
 import { guideImg, isDevice, walletName, walletOf, type WalletId } from '../wallets.ts';
 import { ModeBand } from './Mode.tsx';
 import { WalletSwitch } from './WalletChoice.tsx';
@@ -63,7 +63,7 @@ export function Training({ wallet, moment, onWallet, onMoment, onExit, onDone }:
       </div>
       <section className={side ? 'training is-side' : 'training'} aria-label={tr('train.screens')}>
         {/* Only the Ledger models have a prepare moment. */}
-        {m.id === 'prepare' ? <BlindSteps wallet={wallet as LedgerId} /> : m.screens && <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />}
+        {m.id === 'prepare' && isLedger(wallet) ? <BlindSteps wallet={wallet} /> : m.screens && <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />}
         <div className="training-text">
           {m.screens && <p className="hint">{tr(isDevice(wallet) ? 'reh.shotDevice' : 'reh.shot')}</p>}
           {!m.screens && m.metamask && <p>{tr('train.quiet')}</p>}
