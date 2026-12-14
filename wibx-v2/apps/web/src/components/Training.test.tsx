@@ -75,6 +75,29 @@ test('Training: every moment of every wallet renders and names no real action', 
     });
 });
 
+test('Training: the Nano prepares with the drawn blind-signing steps; the Flex with its own touch screens', () => {
+  const prepare = (wallet: WalletId) => {
+    render(<Training wallet={wallet} moment={0} onWallet={vi.fn()} onMoment={vi.fn()} onExit={vi.fn()} onDone={vi.fn()} />);
+    const grid = document.querySelector('.training > div')!;
+    const figures = [...grid.querySelectorAll('figure')];
+    const out = [
+      grid.className,
+      figures.map((f) => f.className),
+      figures.map((f) => f.querySelector('img')!.getAttribute('src')),
+      figures.every((f, i) => f.querySelector('figcaption')!.textContent!.startsWith(`${i + 1}. `)),
+      document.querySelectorAll('.is-art').length > 0,
+    ];
+    cleanup();
+    return out;
+  };
+  const nano = ['1-open', '2-settings', '3-off', '4-on', '5-forgot'].map((s) => `/guia/img/ledger-nano/blind-${s}.png`);
+  const flex = ['01-home', '02-settings-blind-off', '08-settings-blind-on', '07-claim-blind-off'].map((s) => `/guia/img/ledger-flex/${s}.png`);
+  expect([prepare('ledger-nano'), prepare('ledger-flex')]).toEqual([
+    ['device-shots is-art', Array(5).fill('shot is-art'), nano, true, true],
+    ['device-shots is-touch', Array(4).fill('shot is-device'), flex, true, false],
+  ]);
+});
+
 test('the training shows every wallet screen on disk, and only those; every wallet rehearses both requests, with a screen to compare when it has any', () => {
   const img = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../docs/guia-migracao/img');
   const disk = readdirSync(img, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.png'));

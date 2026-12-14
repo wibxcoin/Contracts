@@ -2,31 +2,37 @@
 // values). Nothing here touches a wallet or the chain, and nothing here is green. App keeps the screen it was opened
 // from mounted underneath.
 import { useT } from '../i18n.ts';
-import { MM_ALT, REHEARSAL, type Screen } from '../rehearsal.ts';
+import { BLIND, MM_ALT, REHEARSAL, type LedgerId, type Screen } from '../rehearsal.ts';
 import { guideImg, isDevice, walletName, walletOf, type WalletId } from '../wallets.ts';
 import { ModeBand } from './Mode.tsx';
 import { WalletSwitch } from './WalletChoice.tsx';
 
-function Shot({ file, words, caption, device }: { file: string; words: string; caption?: string; device?: boolean }) {
+function Shot({ file, words, caption, device, art }: { file: string; words: string; caption?: string; device?: boolean; art?: boolean }) {
+  // `art` is a drawing of the device with its screen inside: smooth, not pixelated like a bare screen.
   return (
-    <figure className={device ? 'shot is-device' : 'shot'}>
+    <figure className={art ? 'shot is-art' : device ? 'shot is-device' : 'shot'}>
       <img src={guideImg(`${file}.png`)} alt={words} />
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
 }
 
-export function Shots({ wallet, screens, numbered = false }: { wallet: WalletId; screens: readonly Screen[]; numbered?: boolean }) {
+export function Shots({ wallet, screens, numbered = false, art = false }: { wallet: WalletId; screens: readonly Screen[]; numbered?: boolean; art?: boolean }) {
   const tr = useT();
   const device = isDevice(wallet);
   const touch = walletOf(wallet).kind === 'wallet.touch';
   return (
-    <div className={touch ? 'device-shots is-touch' : device ? 'device-shots' : 'shots'}>
+    <div className={art ? 'device-shots is-art' : touch ? 'device-shots is-touch' : device ? 'device-shots' : 'shots'}>
       {screens.map(([file, words, caption], i) => (
-        <Shot key={file} file={file} device={device} words={words || tr(MM_ALT[file]!)} caption={`${numbered ? `${i + 1}. ` : ''}${tr(caption)}`} />
+        <Shot key={file} file={file} device={device} art={art} words={words || tr(MM_ALT[file]!)} caption={`${numbered ? `${i + 1}. ` : ''}${tr(caption)}`} />
       ))}
     </div>
   );
+}
+
+// The blind-signing steps of a Ledger model (BLIND): the Nano's are drawings, the Flex's are its own touch screens.
+export function BlindSteps({ wallet }: { wallet: LedgerId }) {
+  return <Shots wallet={wallet} screens={BLIND[wallet]} numbered art={wallet === 'ledger-nano'} />;
 }
 
 export function Training({ wallet, moment, onWallet, onMoment, onExit, onDone }: {
@@ -56,7 +62,8 @@ export function Training({ wallet, moment, onWallet, onMoment, onExit, onDone }:
         <p className="lead">{m.body.map((k) => tr(k)).join(' ')}</p>
       </div>
       <section className={side ? 'training is-side' : 'training'} aria-label={tr('train.screens')}>
-        {m.screens && <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />}
+        {/* Only the Ledger models have a prepare moment. */}
+        {m.id === 'prepare' ? <BlindSteps wallet={wallet as LedgerId} /> : m.screens && <Shots wallet={wallet} screens={m.screens} numbered={m.screens.length > 1} />}
         <div className="training-text">
           {m.screens && <p className="hint">{tr(isDevice(wallet) ? 'reh.shotDevice' : 'reh.shot')}</p>}
           {!m.screens && m.metamask && <p>{tr('train.quiet')}</p>}
