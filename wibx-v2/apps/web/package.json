@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && VITE_CHAIN_ID=31337 vite build",
-    "build:mainnet": "tsc --noEmit && VITE_CHAIN_ID=1 vite build",
+    "build:mainnet": "tsc --noEmit && VITE_CHAIN_ID=1 VITE_REOWN_PROJECT_ID=${VITE_REOWN_PROJECT_ID:-22a78e88b766cdf9786a987b82af8330} vite build",
     "build:soon": "tsc --noEmit && vite build --config vite.soon.config.ts",
+    "dev:mainnet": "VITE_CHAIN_ID=1 VITE_REOWN_PROJECT_ID=${VITE_REOWN_PROJECT_ID:-22a78e88b766cdf9786a987b82af8330} VITE_RPC_URL=${VITE_RPC_URL:-https://ethereum-rpc.publicnode.com} vite",
     "test": "vitest run --coverage",
     "e2e": "playwright test"
   },
