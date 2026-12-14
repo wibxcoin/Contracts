@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { compareShots, REHEARSAL } from '../rehearsal.ts';
+import { compareShots, isLedger, REHEARSAL } from '../rehearsal.ts';
 import { WALLETS, type WalletId } from '../wallets.ts';
 import { Training } from './Training.tsx';
 
@@ -75,10 +75,40 @@ test('Training: every moment of every wallet renders and names no real action', 
     });
 });
 
+test('Training: the Nano prepares with the drawn blind-signing steps; the Flex with its own touch screens', () => {
+  const prepare = (wallet: WalletId) => {
+    render(<Training wallet={wallet} moment={0} onWallet={vi.fn()} onMoment={vi.fn()} onExit={vi.fn()} onDone={vi.fn()} />);
+    const grid = document.querySelector('.training > div')!;
+    const figures = [...grid.querySelectorAll('figure')];
+    const out = [
+      grid.className,
+      figures.map((f) => f.className),
+      figures.map((f) => f.querySelector('img')!.getAttribute('src')),
+      figures.every((f, i) => f.querySelector('figcaption')!.textContent!.startsWith(`${i + 1}. `)),
+      document.querySelectorAll('.is-art').length > 0,
+    ];
+    cleanup();
+    return out;
+  };
+  const nano = ['1-open', '2-settings', '3-off', '4-on', '5-forgot'].map((s) => `/guia/img/ledger-nano/blind-${s}.png`);
+  const flex = ['01-home', '02-settings-blind-off', '08-settings-blind-on', '07-claim-blind-off'].map((s) => `/guia/img/ledger-flex/${s}.png`);
+  expect([prepare('ledger-nano'), prepare('ledger-flex')]).toEqual([
+    ['device-shots is-art', Array(5).fill('shot is-art'), nano, true, true],
+    ['device-shots is-touch', Array(4).fill('shot is-device'), flex, true, false],
+  ]);
+});
+
 test('the training shows every wallet screen on disk, and only those; every wallet rehearses both requests, with a screen to compare when it has any', () => {
   const img = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../docs/guia-migracao/img');
   const disk = readdirSync(img, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.png'));
   const shown = WALLETS.flatMap(({ id }) => REHEARSAL[id].flatMap((m) => [...(m.screens ?? []).map(([f]) => `${f}.png`), ...(m.metamask ? [`${m.metamask}.png`] : [])]));
   expect([...new Set(shown)].sort()).toEqual(disk.sort());
   for (const { id } of WALLETS) for (const request of ['approve', 'claim'] as const) expect([id, request, compareShots(id, request).length > 0]).toEqual([id, request, id !== 'other']);
+});
+
+// Every Ledger model has blind-signing steps (BLIND), and every wallet with a `prepare` moment is one of them: a new
+// model without its steps fails here instead of losing the Gate card.
+test('blind-signing steps exist for exactly the Ledger models', () => {
+  expect(WALLETS.filter((w) => isLedger(w.id)).map((w) => w.id)).toEqual(WALLETS.filter((w) => w.brand === 'Ledger').map((w) => w.id));
+  for (const w of WALLETS) expect(REHEARSAL[w.id].some((m) => m.id === 'prepare')).toBe(isLedger(w.id));
 });

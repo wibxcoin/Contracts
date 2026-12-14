@@ -1,7 +1,8 @@
 // The training's content: the moments of the real migration, per wallet model. A device shows its own screens; the
 // MetaMask window of that moment is the collapsed `metamask`. The device screens are in English, so `screen` (their own
 // words) is the alt text in both languages; the MetaMask ones are described by MM_ALT. `compare` marks the screens the
-// person compares with the page: the real confirmations show only those (compareShots).
+// person compares with the page: the real confirmations show only those (compareShots). BLIND is the one list of the
+// blind-signing steps per Ledger model: the training, the Gate and the claim reminder all show it.
 import type { Key } from './i18n.ts';
 import type { WalletId } from './wallets.ts';
 
@@ -25,6 +26,25 @@ const TO = 'the Migrator address';
 const connect = (body: Key): Moment => ({ id: 'connect', body: [body], metamask: 'metamask/conectar' });
 const see = (...body: Key[]): Moment => ({ id: 'see', body, metamask: 'metamask/adicionar-token' });
 
+export type LedgerId = 'ledger-nano' | 'ledger-flex';
+// The wallets whose blind-signing steps exist: the only narrowing to LedgerId (no casts at the call sites).
+export const isLedger = (w: WalletId): w is LedgerId => w in BLIND;
+export const BLIND: Record<LedgerId, readonly Screen[]> = {
+  'ledger-nano': [
+    ['ledger-nano/blind-1-open', 'Ethereum app is ready', 'cap.home'],
+    ['ledger-nano/blind-2-settings', 'App settings', 'cap.settings'],
+    ['ledger-nano/blind-3-off', 'Blind signing Disabled', 'cap.off'],
+    ['ledger-nano/blind-4-on', 'Blind signing Enabled', 'cap.on'],
+    ['ledger-nano/blind-5-forgot', 'Blind signing must be enabled in settings', 'cap.forgot'],
+  ],
+  'ledger-flex': [
+    ['ledger-flex/01-home', 'Ethereum app', 'cap.gear'],
+    ['ledger-flex/02-settings-blind-off', 'Blind signing off', 'cap.offTouch'],
+    ['ledger-flex/08-settings-blind-on', 'Blind signing on', 'cap.onTouch'],
+    ['ledger-flex/07-claim-blind-off', 'This transaction cannot be clear-signed', 'cap.forgot'],
+  ],
+};
+
 export const REHEARSAL: Record<WalletId, readonly Moment[]> = {
   metamask: [
     { id: 'connect', body: ['mm.connect'], notes: [['reh.normal', 'mm.connectNormal']], screens: [['metamask/conectar', '', 'mm.capConnect']] },
@@ -35,13 +55,7 @@ export const REHEARSAL: Record<WalletId, readonly Moment[]> = {
   'ledger-nano': [
     {
       id: 'prepare', body: ['nano.prepare'], notes: [['nano.blind', 'nano.blindBody'], ['dev.why', 'nano.why']],
-      screens: [
-        ['ledger-nano/01-home', 'Ethereum app is ready', 'cap.home'],
-        ['ledger-nano/10-settings', 'App settings', 'cap.settings'],
-        ['ledger-nano/11-settings-blind-off', 'Blind signing Disabled', 'cap.off'],
-        ['ledger-nano/12-settings-blind-on', 'Blind signing Enabled', 'cap.on'],
-        ['ledger-nano/09-claim-blind-off', 'Blind signing must be enabled in settings', 'cap.forgot'],
-      ],
+      screens: BLIND['ledger-nano'],
     },
     connect('ledger.connect'),
     {
@@ -69,12 +83,7 @@ export const REHEARSAL: Record<WalletId, readonly Moment[]> = {
   'ledger-flex': [
     {
       id: 'prepare', body: ['flex.prepare'], notes: [['cap.forgot', 'flex.forgot']],
-      screens: [
-        ['ledger-flex/01-home', 'Ethereum app', 'cap.gear'],
-        ['ledger-flex/02-settings-blind-off', 'Blind signing off', 'cap.offTouch'],
-        ['ledger-flex/08-settings-blind-on', 'Blind signing on', 'cap.onTouch'],
-        ['ledger-flex/07-claim-blind-off', 'This transaction cannot be clear-signed', 'cap.forgot'],
-      ],
+      screens: BLIND['ledger-flex'],
     },
     connect('ledger.connect'),
     {

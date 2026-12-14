@@ -111,7 +111,8 @@ test('WalletPreview disabled estimates nothing and shows the fee as unavailable;
   );
 });
 
-const shots = () => [...document.querySelectorAll('.shot img')].map((x) => x.getAttribute('src')?.replace('/guia/img/', ''));
+// The screens to compare; the collapsed blind-signing reminder (its own test below) is left out.
+const shots = () => [...document.querySelectorAll('.shot img')].filter((x) => !x.closest('details')).map((x) => x.getAttribute('src')?.replace('/guia/img/', ''));
 
 test('WalletPreview shows only the screens to compare, from the chosen wallet, and its guidance on the migration; none for the atomic request', () => {
   const cases: ['approve' | 'claim' | 'atomic', WalletId][] = [
@@ -140,6 +141,30 @@ test('WalletPreview shows only the screens to compare, from the chosen wallet, a
     [[], 'É normal', 6],
     [[], null, 0],
   ]);
+});
+
+test('WalletPreview reminds a Ledger, collapsed and right after the device note, to turn Blind signing on before the migration; nothing anywhere else', () => {
+  const cases: ['approve' | 'claim' | 'atomic', WalletId][] = [
+    ['claim', 'ledger-nano'],
+    ['claim', 'ledger-flex'],
+    ['approve', 'ledger-nano'],
+    ['atomic', 'ledger-nano'],
+    ['claim', 'metamask'],
+    ['claim', 'trezor-safe5'],
+    ['claim', 'other'],
+  ];
+  const got = cases.map(([kind, wallet]) => {
+    render(kind, FEE_STATE(), false, undefined, { wallet });
+    const d = [...document.querySelectorAll('details.accordion')].find((x) => x.querySelector('summary')?.textContent?.startsWith('Lembrete')) as HTMLDetailsElement | undefined;
+    const r = d
+      ? [d.open, d.previousElementSibling?.classList.contains('callout'), d.querySelector('p')!.textContent!.length > 20, [...d.querySelectorAll('img')].map((x) => x.getAttribute('src')?.replace('/guia/img/', ''))]
+      : null;
+    cleanup();
+    return r;
+  });
+  const nano = ['1-open', '2-settings', '3-off', '4-on', '5-forgot'].map((s) => `ledger-nano/blind-${s}.png`);
+  const flex = ['01-home', '02-settings-blind-off', '08-settings-blind-on', '07-claim-blind-off'].map((s) => `ledger-flex/${s}.png`);
+  expect(got).toEqual([[false, true, true, nano], [false, true, true, flex], null, null, null, null, null]);
 });
 
 test('WalletPreview asks for the three checks on approve and atomic, none on claim', () => {

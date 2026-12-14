@@ -11,10 +11,10 @@ import type { Leaf } from '../eligibility.ts';
 import { useFeeEstimate, type FeeKind } from '../fee.ts';
 import { formatEth } from '../format.ts';
 import { LangContext, useT } from '../i18n.ts';
-import { compareShots } from '../rehearsal.ts';
+import { compareShots, isLedger } from '../rehearsal.ts';
 import { isDevice, walletName, type WalletId } from '../wallets.ts';
 import { Value } from './Address.tsx';
-import { Shots } from './Training.tsx';
+import { BlindSteps, Shots } from './Training.tsx';
 import { Callout } from './ui.tsx';
 import { WalletSwitch } from './WalletChoice.tsx';
 
@@ -92,6 +92,16 @@ export function WalletPreview({ account, kind, amount, exact, leaf, enabled, wal
               <Callout tone="info" icon={isDevice(wallet) ? 'device' : 'info'} title={tr(isDevice(wallet) ? 'reh.device' : 'reh.normal')}>
                 <p>{tr(`claim.${wallet}`)}</p>
               </Callout>
+            )}
+            {/* The migration request only goes through a Ledger with Blind signing on: the Gate's steps, collapsed. */}
+            {kind === 'claim' && isLedger(wallet) && (
+              <details className="accordion">
+                <summary>{tr('blind.remind')}</summary>
+                <div>
+                  <p>{tr(`blind.${wallet}`)}</p>
+                  <BlindSteps wallet={wallet} />
+                </div>
+              </details>
             )}
             <WalletSwitch wallet={wallet} onWallet={onWallet} />
           </div>

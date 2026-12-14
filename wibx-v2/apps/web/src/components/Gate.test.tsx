@@ -45,6 +45,28 @@ test('Gate lists what to have at hand for the chosen wallet', () => {
   expect(got).toEqual([[], [], ['A Ledger conectada'], ['A Trezor conectada']]);
 });
 
+test('Gate shows a Ledger how to turn Blind signing on, with its own device pictures, before the connect button; no other wallet', () => {
+  const got = (['ledger-nano', 'ledger-flex', 'metamask', 'other', 'trezor-safe3', 'trezor-safe5'] as WalletId[]).map((wallet) => {
+    show({ wallet });
+    const h2 = screen.queryByRole('heading', { level: 2, name: 'Ative o Blind signing (uma vez só)' });
+    const section = h2?.closest('section');
+    const grid = document.querySelector('.device-shots');
+    const before = (x: Element) => !!(section!.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const r = section
+      ? [grid?.className, section.contains(grid), [...grid!.querySelectorAll('img')].map((x) => x.getAttribute('src')), section.querySelector('p')!.textContent!.length > 20, before(document.querySelector('.never')!), before(primary())]
+      : [h2, grid];
+    cleanup();
+    return r;
+  });
+  const nano = ['1-open', '2-settings', '3-off', '4-on', '5-forgot'].map((s) => `/guia/img/ledger-nano/blind-${s}.png`);
+  const flex = ['01-home', '02-settings-blind-off', '08-settings-blind-on', '07-claim-blind-off'].map((s) => `/guia/img/ledger-flex/${s}.png`);
+  expect(got).toEqual([
+    ['device-shots is-art', true, nano, true, true, true],
+    ['device-shots is-touch', true, flex, true, true, true],
+    ...Array(4).fill([null, null]),
+  ]);
+});
+
 test('Gate is disabled with Conectando… while the wallet is open, and a connected wallet goes on without connecting again', async () => {
   const busy = (['connecting', 'reconnecting'] as const).map((status) => {
     h.conn = { status } as Partial<UseConnectionReturnType>;
