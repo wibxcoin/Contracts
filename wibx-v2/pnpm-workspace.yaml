@@ -13,12 +13,16 @@ allowBuilds:
 # - zod/uuid: floor at the patched releases (GHSA-mrhx-c7xc-m3w5, GHSA-w5hq-g745-h8pq).
 # - ws 8.x: floor at 8.23.0 (GHSA-37g9-w4hg-h9qr); viem pulls 8.21.0. ws 7.5.14 is already patched.
 # - minimatch 11.0.x: floor at 11.0.10 (GHSA-3924-r96c-gp9w); nx pulls 11.0.8.
+# - semver 7.x: floor at 7.8.6 (GHSA-rfgr-cjwv-66j6); nx and appkit pull older 7.x releases.
+# - es-toolkit: floor at 1.53.1 (GHSA-mc5p-3gj7-h877); WalletConnect pulls 1.44.0.
 overrides:
   '@coinbase/cdp-sdk': '-'
   zod: 4.6.7
   uuid: ^11.1.1
   'ws@>=8.0.0 <8.23.0': ^8.23.0
   'minimatch@>=11.0.6 <11.0.10': ^11.0.10
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  'es-toolkit@>=1.26.0 <1.53.1': ^1.53.1
 
 # Single-document lockfile: otherwise pnpm 12 writes a boot document
 # (packageManagerDependencies) that supply-chain scanners such as coldclone cannot
