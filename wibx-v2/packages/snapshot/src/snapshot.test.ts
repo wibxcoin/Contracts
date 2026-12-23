@@ -368,7 +368,7 @@ const ART = (rel: string) => readFileSync(new URL(`../out/26438039/${rel}`, impo
 let committed: StandardMerkleTree<TreeValue> | undefined;
 // load validates every leaf hash and every internal node (throws on any tampering).
 const committedTree = () => (committed ??= StandardMerkleTree.load(JSON.parse(ART('tree.json')) as Parameters<typeof StandardMerkleTree.load<TreeValue>>[0]));
-const HEAVY = 120_000; // 18,694 leaf validations and proofs under v8 coverage exceed Vitest's 5 s default
+const HEAVY = 300_000; // 18,694 leaves and 256 shards under v8 coverage: ~130 s on a slow CI runner (Vitest default 5 s)
 
 describe('committed out/26438039', () => {
   const meta = () => JSON.parse(ART('meta.json')) as Meta;

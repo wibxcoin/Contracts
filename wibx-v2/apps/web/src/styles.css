@@ -988,6 +988,19 @@ input[type="radio"] {
   image-rendering: auto;
 }
 
+/* Drawings of the whole device (tools/ledger-art): wide, one per row on a phone. */
+.device-shots.is-art {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
+.shot.is-art img {
+  width: 100%;
+  max-width: 480px;
+  max-height: none;
+  margin: 0;
+  image-rendering: auto;
+}
+
 .shot figcaption {
   margin-top: 0.5rem;
   color: var(--muted);

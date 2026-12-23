@@ -7,6 +7,10 @@
         {
           "chainId": 31337,
           "address": "0x54B4c9DbEBE49AF407246d62f0b4f2A3F85CaDA9"
+        },
+        {
+          "chainId": 1,
+          "address": "0xf8A581A365fCC6e5c057bF9d0A5284101b122A02"
         }
       ]
     }
@@ -45,8 +49,15 @@
             "label": "To",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet", "contract"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           }
         ]
@@ -60,8 +71,15 @@
             "label": "Spender",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet", "contract"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           },
           {
@@ -93,8 +111,15 @@
             "label": "From",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet", "contract"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           },
           {
@@ -102,8 +127,15 @@
             "label": "To",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet", "contract"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           }
         ]
@@ -117,8 +149,14 @@
             "label": "Owner",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           },
           {
@@ -126,8 +164,15 @@
             "label": "Spender",
             "format": "addressName",
             "params": {
-              "types": ["eoa", "wallet", "contract"],
-              "sources": ["local", "ens"]
+              "types": [
+                "eoa",
+                "wallet",
+                "contract"
+              ],
+              "sources": [
+                "local",
+                "ens"
+              ]
             }
           },
           {

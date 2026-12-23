@@ -7,6 +7,10 @@
         {
           "chainId": 31337,
           "address": "0xC8cd5832f11e54b4aBB6eb980F9E38dDFE5b570c"
+        },
+        {
+          "chainId": 1,
+          "address": "0x7a1e1f3CCF0452c42f5ed81448f66A343aC8fd18"
         }
       ]
     }

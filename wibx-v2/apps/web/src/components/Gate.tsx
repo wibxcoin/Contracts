@@ -1,11 +1,14 @@
 // The gate to the real migration: what to have at hand, what this site never asks for, and the only "Conectar carteira"
-// of the site. A wallet already connected goes on without connecting again. Connect errors show above the button.
+// of the site. A wallet already connected goes on without connecting again. Connect errors show above the button. A
+// Ledger first sees how to turn Blind signing on (BLIND), so the migration request does not stop at the device.
 import { useConnection } from 'wagmi';
 import type { Alert } from '../errors.ts';
 import { useT } from '../i18n.ts';
+import { isLedger } from '../rehearsal.ts';
 import { walletOf, type WalletId } from '../wallets.ts';
 import { ErrorAlert } from './ErrorAlert.tsx';
 import { ModeBand } from './Mode.tsx';
+import { BlindSteps } from './Training.tsx';
 import { NeverAsks } from './Trust.tsx';
 
 export function Gate({ wallet, alert, onBack, onConnect }: { wallet: WalletId; alert: Alert | null; onBack(): void; onConnect(): void }) {
@@ -35,6 +38,13 @@ export function Gate({ wallet, alert, onBack, onConnect }: { wallet: WalletId; a
           {brand === 'Trezor' && <li>{tr('check.trezor')}</li>}
         </ul>
       </section>
+      {isLedger(wallet) && (
+        <section className="stack">
+          <h2>{tr('nano.blind')}</h2>
+          <p>{tr(`blind.${wallet}`)}</p>
+          <BlindSteps wallet={wallet} />
+        </section>
+      )}
       <NeverAsks />
       <section className="send">
         {alert && <ErrorAlert k={alert.k} vars={alert.vars} />}
